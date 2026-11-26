@@ -59,8 +59,10 @@
     listEl.innerHTML = items.map(function (p) {
       var s = Store.status(p);
       var id = App.esc(p.id);
-      return '<li class="product" data-id="' + id + '">' +
-        '<div class="p-icon" style="--h:' + hue(p.category) + '">' + App.esc(p.name.charAt(0).toUpperCase()) + "</div>" +
+      var icon = p.image
+        ? '<div class="p-icon has-img"><img src="' + App.esc(p.image) + '" alt="" loading="lazy" /></div>'
+        : '<div class="p-icon" style="--h:' + hue(p.category) + '">' + App.esc(p.name.charAt(0).toUpperCase()) + "</div>";
+      return '<li class="product' + (s === "out" ? " soldout" : "") + '" data-id="' + id + '">' + icon +
         '<div class="p-main"><h3>' + App.esc(p.name) + "</h3>" +
         '<p class="p-meta">' + App.esc(p.category) + " &middot; " + App.esc(p.sku) + "</p>" +
         '<p class="p-price">' + App.esc(Store.money(p.price)) + "</p></div>" +
@@ -70,12 +72,14 @@
             '<span class="num">' + p.stock + "</span>" +
             '<button type="button" data-act="inc" aria-label="Increase stock">+</button>' +
           "</div>" +
-          '<span class="badge ' + s + '">' + App.statusText[s] + "</span>" +
+          (s === "out" ? "" : '<span class="badge ' + s + '">' + App.statusText[s] + "</span>") +
           '<div class="p-actions">' +
             '<button class="btn-small" type="button" data-act="edit">Edit</button>' +
             '<button class="btn-small danger" type="button" data-act="del">Delete</button>' +
           "</div>" +
-        "</div></li>";
+        "</div>" +
+        (s === "out" ? '<div class="sold-banner">SOLD OUT</div>' : "") +
+        "</li>";
     }).join("");
   }
 

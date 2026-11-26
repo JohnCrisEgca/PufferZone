@@ -31,7 +31,7 @@ var App = (function () {
     });
   }
 
-  var STATUS_TEXT = { in: "In stock", low: "Low stock", out: "Out of stock" };
+  var STATUS_TEXT = { in: "In stock", low: "Low stock", out: "Sold out" };
 
   return { esc: esc, statusText: STATUS_TEXT };
 })();

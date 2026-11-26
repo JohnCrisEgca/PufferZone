@@ -35,7 +35,7 @@
       stat("Products", items.length, "", "products.html") +
       stat("Units in stock", units, "good", "products.html") +
       stat("Low stock", low, low ? "low" : "", "products.html?status=low") +
-      stat("Out of stock", out, out ? "out" : "", "products.html?status=out") +
+      stat("Sold out", out, out ? "out" : "", "products.html?status=out") +
       '<div class="stat wide"><div class="label">Inventory value (at selling price)</div>' +
       '<div class="value">' + App.esc(Store.money(value)) + "</div></div>";
 

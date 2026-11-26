@@ -32,6 +32,6 @@ Right now accounts, sessions, and products are saved **in each visitor's own bro
 - An account created on one device does not exist on another device.
 - Products and stock changes are not shared between people or devices.
 - Anyone can open the dashboard files directly, so the login is **not real security**.
-- The products on first load are **sample data**; change them on the Products page.
+- The 10 flavours on first load are the starting list: Black Wave, Taro Ice Cream and Bacteria Monster are available, and the other 7 show **SOLD OUT**. The price (₱350) and the stock of 10 for the available flavours are **placeholders**; set the real numbers on the Products page.
 
 Before using this with real customers or real stock, replace `auth.js` and `store.js` with a real backend such as Firebase or Supabase (or your own server). Their function names (`login`, `register`, `all`, `add`, `update`, `remove`, ...) are the only places the pages talk to the data.

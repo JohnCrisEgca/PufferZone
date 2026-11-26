@@ -1,23 +1,31 @@
 /*
  * Product & stock data. Saved in this browser only (localStorage) for now.
- * The first time the site opens it is filled with SAMPLE products so the
- * dashboard has something to show. Edit them on the Products page, or replace
- * this file's functions with calls to your real database later.
+ * The first time the site opens it is filled with the 10 flavours below.
+ * Edit prices and stock on the Products page, or replace this file's
+ * functions with calls to your real database later.
+ *
+ * NOTE: price (350) and the stock of 10 for the available flavours are
+ * placeholders - set the real numbers on the Products page.
  */
 var Store = (function () {
-  var KEY = "pz_products";
+  // Bump this when the starting product list changes (old saved data is ignored).
+  var KEY = "pz_products_v2";
+  var OLD_KEYS = ["pz_products"];
 
-  var SAMPLE = [
-    { name: "Disposable Vape - Mango Ice", category: "Disposables", price: 350, stock: 40, reorder: 10 },
-    { name: "Disposable Vape - Blueberry", category: "Disposables", price: 350, stock: 8, reorder: 10 },
-    { name: "Disposable Vape - Watermelon", category: "Disposables", price: 350, stock: 0, reorder: 10 },
-    { name: "Pod System Starter Kit", category: "Pod Systems", price: 1200, stock: 15, reorder: 5 },
-    { name: "Refill Pods (2-pack)", category: "Pods & Coils", price: 450, stock: 30, reorder: 10 },
-    { name: "Replacement Coils (5-pack)", category: "Pods & Coils", price: 400, stock: 4, reorder: 8 },
-    { name: "E-Liquid 60ml - Tobacco", category: "E-Liquids", price: 550, stock: 22, reorder: 8 },
-    { name: "E-Liquid 60ml - Strawberry Cream", category: "E-Liquids", price: 550, stock: 12, reorder: 8 },
-    { name: "USB-C Charging Cable", category: "Accessories", price: 150, stock: 50, reorder: 10 },
-    { name: "Mod Kit 80W", category: "Vape Kits", price: 2800, stock: 6, reorder: 3 }
+  var PHOTO_DIR = "assets/products/";
+
+  // stock > 0 = available; stock 0 = SOLD OUT
+  var FLAVOURS = [
+    { name: "Cheer Blast - Lychee",        photo: "cheer-blast",      stock: 0 },
+    { name: "Bacteria Monster - Yakult",   photo: "bacteria-monster", stock: 10 },
+    { name: "Trouble Purple - Grapes",     photo: "trouble-purple",   stock: 0 },
+    { name: "Yellow Summer - Mango",       photo: "yellow-summer",    stock: 0 },
+    { name: "Very Baguio - Strawberry",    photo: "very-baguio",      stock: 0 },
+    { name: "Taro Ice Cream - Taro",       photo: "taro-ice-cream",   stock: 10 },
+    { name: "Green Tokyo - Matcha",        photo: "green-tokyo",      stock: 0 },
+    { name: "Red Pulp - Watermelon",       photo: "red-pulp",         stock: 0 },
+    { name: "Black Wave - Blackcurrant",   photo: "black-wave",       stock: 10 },
+    { name: "Very More - Mixed Berries",   photo: "very-more",        stock: 0 }
   ];
 
   function uid() {
@@ -25,15 +33,16 @@ var Store = (function () {
   }
 
   function seed() {
-    return SAMPLE.map(function (p, i) {
+    return FLAVOURS.map(function (f, i) {
       return {
         id: uid() + i,
         sku: "PZ-" + ("000" + (i + 1)).slice(-3),
-        name: p.name,
-        category: p.category,
-        price: p.price,
-        stock: p.stock,
-        reorder: p.reorder
+        name: f.name,
+        category: "Disposables",
+        price: 350,
+        stock: f.stock,
+        reorder: 3,
+        image: PHOTO_DIR + f.photo + ".jpg"
       };
     });
   }
@@ -48,6 +57,7 @@ var Store = (function () {
       var raw = localStorage.getItem(KEY);
       if (raw) return JSON.parse(raw);
     } catch (e) {}
+    try { OLD_KEYS.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
     return save(seed());
   }
 
@@ -58,7 +68,8 @@ var Store = (function () {
       sku: String(p.sku || "").trim(),
       price: Math.max(0, Number(p.price) || 0),
       stock: Math.max(0, Math.floor(Number(p.stock) || 0)),
-      reorder: Math.max(0, Math.floor(Number(p.reorder) || 0))
+      reorder: Math.max(0, Math.floor(Number(p.reorder) || 0)),
+      image: String(p.image || "")
     };
   }
 
@@ -107,7 +118,7 @@ var Store = (function () {
     return save(seed());
   }
 
-  // "out" = none left, "low" = at or below the reorder level, otherwise "in"
+  // "out" = SOLD OUT (none left), "low" = at or below the reorder level, otherwise "in"
   function status(p) {
     if (p.stock <= 0) return "out";
     if (p.stock <= p.reorder) return "low";
