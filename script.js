@@ -1,6 +1,12 @@
 (function () {
   var root = document.documentElement;
 
+  // Already signed in? Go straight to the dashboard.
+  if (typeof Auth !== "undefined" && Auth.current()) {
+    window.location.replace("dashboard.html");
+    return;
+  }
+
   // ----- Theme toggle (remembered between visits) -----
   try {
     var saved = localStorage.getItem("theme");
@@ -42,6 +48,10 @@
     successBox.textContent = msg;
     successBox.hidden = false;
   }
+  function setBusy(form, busy) {
+    var btn = form.querySelector(".login-btn");
+    if (btn) btn.disabled = busy;
+  }
 
   // ----- Login form -----
   var loginForm = document.getElementById("loginForm");
@@ -59,23 +69,13 @@
         return;
       }
 
-      // TODO: connect this to your website's login system.
-      // Example (replace the URL with your own backend endpoint):
-      //
-      // fetch("/api/login", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify({ username: username, password: password, remember: remember })
-      // })
-      //   .then(function (res) { return res.json(); })
-      //   .then(function (data) {
-      //     if (data.success) window.location.href = "/dashboard";
-      //     else showError(data.message || "Invalid username or password.");
-      //   })
-      //   .catch(function () { showError("Something went wrong. Please try again."); });
-
-      console.log("Login submitted for:", username, "(remember:", remember + ")");
-      showError("Login form works, but it is not connected to a backend yet.");
+      setBusy(loginForm, true);
+      Auth.login(username, password, remember)
+        .then(function () { window.location.href = "dashboard.html"; })
+        .catch(function (err) {
+          setBusy(loginForm, false);
+          showError(err.message || "Something went wrong. Please try again.");
+        });
     });
   }
 
@@ -118,23 +118,16 @@
         return;
       }
 
-      // TODO: connect this to your website's registration system.
-      // Example (replace the URL with your own backend endpoint):
-      //
-      // fetch("/api/register", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify({ username: username, email: email, password: password })
-      // })
-      //   .then(function (res) { return res.json(); })
-      //   .then(function (data) {
-      //     if (data.success) window.location.href = "index.html";
-      //     else showError(data.message || "Could not create your account.");
-      //   })
-      //   .catch(function () { showError("Something went wrong. Please try again."); });
-
-      console.log("Register submitted for:", username, email);
-      showSuccess("Form works, but it is not connected to a backend yet, so no account was created.");
+      setBusy(registerForm, true);
+      Auth.register({ username: username, email: email, password: password })
+        .then(function () {
+          showSuccess("Account created! Taking you to the login page...");
+          setTimeout(function () { window.location.href = "index.html"; }, 1200);
+        })
+        .catch(function (err) {
+          setBusy(registerForm, false);
+          showError(err.message || "Something went wrong. Please try again.");
+        });
     });
   }
 })();

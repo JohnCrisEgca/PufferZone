@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0a14" />
+  <title>Products &amp; Stock | SmokeZone Puffers</title>
+  <link rel="icon" href="assets/logo.jpg" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="dashboard.css" />
+  <script src="auth.js"></script>
+  <script>Auth.requireLogin();</script>
+</head>
+<body class="app-body">
+  <header class="topbar">
+    <a class="brand" href="dashboard.html">
+      <img src="assets/logo.jpg" alt="" />
+      <span>SmokeZone Puffers</span>
+    </a>
+    <div class="top-actions">
+      <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle light / dark theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+          <g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8" /></g>
+        </svg>
+      </button>
+      <button class="icon-btn" id="logoutBtn" type="button" aria-label="Log out">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Main">
+    <a href="dashboard.html">Dashboard</a>
+    <a href="products.html" class="active">Products &amp; Stock</a>
+  </nav>
+
+  <main class="app">
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="Search products" aria-label="Search products" />
+      <select id="categoryFilter" aria-label="Filter by category">
+        <option value="">All categories</option>
+      </select>
+      <select id="statusFilter" aria-label="Filter by stock">
+        <option value="">All stock</option>
+        <option value="in">In stock</option>
+        <option value="low">Low stock</option>
+        <option value="out">Out of stock</option>
+      </select>
+      <button class="btn-primary" id="addBtn" type="button">+ Add Product</button>
+    </div>
+
+    <p class="count" id="count"></p>
+    <ul class="product-list" id="productList"></ul>
+    <p class="empty" id="empty" hidden>No products match your search.</p>
+  </main>
+
+  <dialog class="modal" id="productDialog">
+    <form id="productForm" method="dialog" novalidate>
+      <h2 id="dialogTitle">Add Product</h2>
+
+      <label>Product name
+        <input type="text" id="fName" maxlength="80" autocomplete="off" required />
+      </label>
+      <label>Category
+        <input type="text" id="fCategory" list="categoryList" maxlength="40" autocomplete="off" placeholder="e.g. Disposables" />
+        <datalist id="categoryList"></datalist>
+      </label>
+      <div class="two">
+        <label>Price (PHP)
+          <input type="number" id="fPrice" min="0" step="0.01" inputmode="decimal" required />
+        </label>
+        <label>Stock
+          <input type="number" id="fStock" min="0" step="1" inputmode="numeric" required />
+        </label>
+      </div>
+      <div class="two">
+        <label>Reorder level
+          <input type="number" id="fReorder" min="0" step="1" inputmode="numeric" placeholder="e.g. 10" />
+        </label>
+        <label>SKU (optional)
+          <input type="text" id="fSku" maxlength="30" autocomplete="off" />
+        </label>
+      </div>
+
+      <p class="error" id="dialogError" role="alert" hidden></p>
+
+      <div class="modal-actions">
+        <button class="btn-small" type="button" id="cancelBtn">Cancel</button>
+        <button class="btn-primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="store.js"></script>
+  <script src="app.js"></script>
+  <script src="products.js"></script>
+</body>
+</html>

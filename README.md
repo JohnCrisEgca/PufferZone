@@ -1,17 +1,37 @@
-# PufferZone – SmokeZone Puffers Login Page
+# PufferZone – SmokeZone Puffers Website
 
-A responsive login page for the SmokeZone Puffers website, with a dark neon theme that matches the logo (pink, violet, cyan, green and yellow accents) and an optional light theme.
+A responsive website for SmokeZone Puffers with a dark neon theme that matches the logo (pink, violet, cyan, green and yellow) and an optional light theme.
+
+## Pages
+
+| Page | What it does |
+| --- | --- |
+| `index.html` | Login page (first page visitors see) |
+| `register.html` | Create an account (with legal-age confirmation) |
+| `dashboard.html` | After login: product count, units in stock, low/out-of-stock counts, inventory value, restock list, stock by category |
+| `products.html` | Product list with search, category and stock filters; add, edit and delete products; adjust stock with + / − |
 
 ## Files
 
-- `index.html` – the login page (with a link to Register)
-- `register.html` – the registration page (username, email, password, confirm password, legal-age confirmation)
-- `style.css` – styling and theme colors
-- `script.js` – show/hide password, theme toggle, login and register form validation
+- `style.css` – shared theme colors and login/register styling
+- `dashboard.css` – dashboard and products styling
+- `auth.js` – demo login/register/session (see warning below)
+- `store.js` – product and stock data (sample products included)
+- `script.js` – login and register forms
+- `app.js`, `dashboard.js`, `products.js` – signed-in pages
 - `assets/logo.jpg` – SmokeZone Puffers logo
 
 ## Usage
 
-Open `index.html` in a browser, or host the folder on any static host (e.g. GitHub Pages).
+Open `index.html` in a browser, or host the folder on any static host (this repo is set up for GitHub Pages).
 
-The login and register forms currently only validate input on the front end. To make them work, connect the submit handlers in `script.js` (see the `TODO` comments) to your backend.
+## Important: demo login and data
+
+Right now accounts, sessions, and products are saved **in each visitor's own browser** (localStorage). That means:
+
+- An account created on one device does not exist on another device.
+- Products and stock changes are not shared between people or devices.
+- Anyone can open the dashboard files directly, so the login is **not real security**.
+- The products on first load are **sample data**; change them on the Products page.
+
+Before using this with real customers or real stock, replace `auth.js` and `store.js` with a real backend such as Firebase or Supabase (or your own server). Their function names (`login`, `register`, `all`, `add`, `update`, `remove`, ...) are the only places the pages talk to the data.
