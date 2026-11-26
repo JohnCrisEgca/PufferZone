@@ -250,3 +250,42 @@ h1 {
 @media (min-width: 700px) {
   .page { padding-top: 40px; }
 }
+
+/* ---------- Register page extras ---------- */
+.switch-text {
+  margin-top: 22px; text-align: center;
+  font-size: 0.98rem; color: var(--muted);
+}
+.switch-text a {
+  color: var(--link); font-weight: 700; text-decoration: none;
+}
+.switch-text a:hover { text-decoration: underline; }
+
+.agree {
+  display: flex; align-items: flex-start; gap: 10px;
+  cursor: pointer; font-size: 0.9rem; color: var(--muted); line-height: 1.35;
+}
+.agree input { position: absolute; opacity: 0; pointer-events: none; }
+.agree .box {
+  flex: none; width: 26px; height: 26px; border-radius: 8px;
+  display: grid; place-items: center; color: transparent;
+  background: var(--surface); border: 1px solid var(--border);
+  transition: all 0.2s;
+}
+.agree input:checked + .box {
+  color: #fff;
+  background: linear-gradient(135deg, var(--pink), var(--violet));
+  border-color: transparent;
+  box-shadow: 0 0 14px var(--ring-1);
+}
+.agree input:focus-visible + .box { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+.success {
+  color: var(--green); font-size: 0.95rem; text-align: center; font-weight: 600;
+}
+
+.page.compact .logo-card { width: 140px; height: 140px; border-radius: 38px; margin-bottom: 18px; }
+.page.compact .logo { width: 108px; height: 108px; }
+.page.compact h1 { font-size: 2rem; }
+.page.compact .subtitle { margin-bottom: 22px; }
+.page.compact { justify-content: flex-start; }
