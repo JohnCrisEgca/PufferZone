@@ -4,10 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0b0a14" />
-  <title>Products &amp; Stock | SmokeZone Puffers</title>
+  <title>Products | SmokeZone Puffers</title>
   <link rel="icon" href="assets/logo.jpg" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="dashboard.css" />
+  <script src="config.js"></script>
   <script src="auth.js"></script>
   <script>Auth.requireLogin();</script>
 </head>
@@ -31,10 +32,7 @@
     </div>
   </header>
 
-  <nav class="tabs" aria-label="Main">
-    <a href="dashboard.html">Dashboard</a>
-    <a href="products.html" class="active">Products &amp; Stock</a>
-  </nav>
+  <nav class="tabs" id="tabs" aria-label="Main"></nav>
 
   <main class="app">
     <div class="toolbar">
@@ -48,7 +46,7 @@
         <option value="low">Low stock</option>
         <option value="out">Sold out</option>
       </select>
-      <button class="btn-primary" id="addBtn" type="button">+ Add Product</button>
+      <button class="btn-primary" id="addBtn" type="button" hidden>+ Add Product</button>
     </div>
 
     <p class="count" id="count"></p>
@@ -56,6 +54,7 @@
     <p class="empty" id="empty" hidden>No products match your search.</p>
   </main>
 
+  <!-- Manager: add / edit product -->
   <dialog class="modal" id="productDialog">
     <form id="productForm" method="dialog" novalidate>
       <h2 id="dialogTitle">Add Product</h2>
@@ -93,7 +92,13 @@
     </form>
   </dialog>
 
+  <!-- Customer: buy / reserve -->
+  <dialog class="modal" id="orderDialog">
+    <div id="orderBody"></div>
+  </dialog>
+
   <script src="store.js"></script>
+  <script src="orders-store.js"></script>
   <script src="app.js"></script>
   <script src="products.js"></script>
 </body>

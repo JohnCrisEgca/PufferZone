@@ -4,34 +4,50 @@ A responsive website for SmokeZone Puffers with a dark neon theme that matches t
 
 ## Pages
 
-| Page | What it does |
-| --- | --- |
-| `index.html` | Login page (first page visitors see) |
-| `register.html` | Create an account (with legal-age confirmation) |
-| `dashboard.html` | After login: product count, units in stock, low/out-of-stock counts, inventory value, restock list, stock by category |
-| `products.html` | Product list with search, category and stock filters; add, edit and delete products; adjust stock with + / − |
+| Page | Manager | Customer |
+| --- | --- | --- |
+| `index.html` | Login (first page visitors see) | same |
+| `register.html` | Create an account (every new account is a **customer**) | same |
+| `dashboard.html` | **Coming Soon!** poster, orders waiting, needs restocking, stock by category | **Coming Soon!** poster, available flavours, my recent orders |
+| `products.html` | **Products & Stock**: search/filter, add, edit, delete, adjust stock with + / − | **Shop**: each available flavour has **Buy** and **Reserve**; sold-out flavours show SOLD OUT |
+| `orders.html` | **Orders**: all orders; **Confirm** (takes the quantity out of stock) or Cancel | **My Orders**: own orders; can cancel a pending one |
+
+Customers can never change products or stock. A Buy or Reserve is only a request; stock only goes down when the Manager confirms it.
+
+## Becoming the Manager
+
+1. Log in with your own account.
+2. On the Dashboard, tap **Manager? Unlock Manager access** (bottom of the page).
+3. Enter the Manager passcode. The account becomes the Manager on that device (a **Manager** badge shows at the top).
+4. **Lock Manager access on this device** (bottom of the Dashboard) switches back to a customer.
+
+The passcode is stored in `config.js` only as a salted hash, never as plain text. After 5 wrong tries the unlock is paused for 5 minutes.
 
 ## Files
 
+- `config.js` – Manager passcode hash and the optional `managerChatUrl`
 - `style.css` – shared theme colors and login/register styling
-- `dashboard.css` – dashboard and products styling
-- `auth.js` – demo login/register/session (see warning below)
-- `store.js` – product and stock data (sample products included)
+- `dashboard.css` – dashboard, shop and orders styling
+- `auth.js` – demo login/register/session and roles (see warning below)
+- `store.js` – product and stock data (manager-only changes)
+- `orders-store.js` – buy/reserve orders
 - `script.js` – login and register forms
-- `app.js`, `dashboard.js`, `products.js` – signed-in pages
-- `assets/logo.jpg` – SmokeZone Puffers logo
+- `app.js`, `dashboard.js`, `products.js`, `orders.js` – signed-in pages
+- `assets/logo.jpg`, `assets/products/` (flavour photos), `assets/coming-soon.jpg` (Coming Soon! poster)
 
 ## Usage
 
 Open `index.html` in a browser, or host the folder on any static host (this repo is set up for GitHub Pages).
 
+To let customers send their order to you, set `managerChatUrl` in `config.js` to your Messenger link (for example `https://m.me/YourPageName`). Customers then get a **Send to manager** button that copies their order text and opens your chat.
+
 ## Important: demo login and data
 
-Right now accounts, sessions, and products are saved **in each visitor's own browser** (localStorage). That means:
+Right now accounts, roles, sessions, products and orders are saved **in each visitor's own browser** (localStorage). That means:
 
 - An account created on one device does not exist on another device.
-- Products and stock changes are not shared between people or devices.
-- Anyone can open the dashboard files directly, so the login is **not real security**.
+- **Stock and price changes made by the Manager are not seen by customers**, and **orders placed on a customer's phone are not seen on the Manager's phone**, because nothing is shared between devices.
+- The Manager role is only a screen-level switch on that device, so it is **not real security**: anyone can edit their own browser's storage.
 - The 10 flavours on first load are the starting list: Black Wave, Taro Ice Cream and Bacteria Monster are available, and the other 7 show **SOLD OUT**. The price (₱350) and the stock of 10 for the available flavours are **placeholders**; set the real numbers on the Products page.
 
-Before using this with real customers or real stock, replace `auth.js` and `store.js` with a real backend such as Firebase or Supabase (or your own server). Their function names (`login`, `register`, `all`, `add`, `update`, `remove`, ...) are the only places the pages talk to the data.
+Before using Buy/Reserve with real customers and real stock, connect the site to a shared database with server-side roles, such as Supabase or Firebase (or your own server). Replace `auth.js`, `store.js` and `orders-store.js`; their function names (`login`, `register`, `all`, `add`, `update`, `place`, `confirm`, ...) are the only places the pages talk to the data.

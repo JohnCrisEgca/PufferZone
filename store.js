@@ -32,6 +32,13 @@ var Store = (function () {
     return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   }
 
+  // Only the Manager may change products or stock (screen-level check; see auth.js).
+  function requireManager() {
+    if (typeof Auth === "undefined" || !Auth.isAdmin()) {
+      throw new Error("Only the Manager can change products and stock.");
+    }
+  }
+
   function seed() {
     return FLAVOURS.map(function (f, i) {
       return {
@@ -61,6 +68,10 @@ var Store = (function () {
     return save(seed());
   }
 
+  function get(id) {
+    return all().filter(function (p) { return p.id === id; })[0] || null;
+  }
+
   function clean(p) {
     return {
       name: String(p.name || "").trim(),
@@ -74,6 +85,7 @@ var Store = (function () {
   }
 
   function add(p) {
+    requireManager();
     var list = all();
     var item = clean(p);
     item.id = uid();
@@ -84,6 +96,7 @@ var Store = (function () {
   }
 
   function update(id, patch) {
+    requireManager();
     var list = all();
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === id) {
@@ -99,10 +112,12 @@ var Store = (function () {
   }
 
   function remove(id) {
+    requireManager();
     save(all().filter(function (p) { return p.id !== id; }));
   }
 
   function adjustStock(id, delta) {
+    requireManager();
     var list = all();
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === id) {
@@ -115,6 +130,7 @@ var Store = (function () {
   }
 
   function reset() {
+    requireManager();
     return save(seed());
   }
 
@@ -129,6 +145,7 @@ var Store = (function () {
 
   return {
     all: all,
+    get: get,
     add: add,
     update: update,
     remove: remove,

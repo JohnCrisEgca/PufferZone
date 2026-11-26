@@ -1,61 +1,58 @@
 (function () {
   var user = Auth.current();
   if (!user) return;
+  var isAdmin = user.role === "admin";
 
-  document.getElementById("userName").textContent = user.username;
-  document.getElementById("today").textContent = new Date().toLocaleDateString("en-PH", {
+  function $(id) { return document.getElementById(id); }
+  function show(id, on) { $(id).hidden = !on; }
+
+  $("userName").textContent = user.username;
+  $("today").textContent = new Date().toLocaleDateString("en-PH", {
     weekday: "long", year: "numeric", month: "long", day: "numeric"
   });
 
-  var statsEl = document.getElementById("stats");
-  var restockEl = document.getElementById("restockList");
-  var barsEl = document.getElementById("categoryBars");
+  // ----- Coming Soon poster: tap to enlarge -----
+  var box = $("lightbox");
+  function openBox() {
+    if (typeof box.showModal === "function") box.showModal(); else box.setAttribute("open", "");
+  }
+  function closeBox() {
+    if (typeof box.close === "function") box.close(); else box.removeAttribute("open");
+  }
+  $("comingBtn").addEventListener("click", openBox);
+  $("lightboxClose").addEventListener("click", closeBox);
+  $("lightboxScroll").addEventListener("click", function (e) { if (e.target === this) closeBox(); });
 
-  function stat(label, value, tone, href) {
-    var tag = href ? "a" : "div";
-    var attr = href ? ' href="' + href + '"' : "";
-    return "<" + tag + ' class="stat ' + (tone || "") + '"' + attr + '>' +
-      '<div class="label">' + App.esc(label) + "</div>" +
-      '<div class="value">' + App.esc(value) + "</div></" + tag + ">";
+  function thumb(p) {
+    return p.image ? '<img class="thumb" src="' + App.esc(p.image) + '" alt="" />' : "";
   }
 
-  function render() {
+  // ----- Manager view -----
+  function renderAdmin() {
+    ["pendingPanel", "restockPanel", "categoryPanel"].forEach(function (id) { show(id, true); });
     var items = Store.all();
-    var units = 0, value = 0, low = 0, out = 0;
 
-    items.forEach(function (p) {
-      units += p.stock;
-      value += p.stock * p.price;
-      var s = Store.status(p);
-      if (s === "low") low++;
-      if (s === "out") out++;
-    });
+    // Orders waiting
+    var pending = Orders.everyone().filter(function (o) { return o.status === "pending"; });
+    $("pendingList").innerHTML = pending.length ? pending.slice(0, 3).map(function (o) {
+      return '<li><div class="grow"><div class="name">' + o.qty + " x " + App.esc(o.productName) + "</div>" +
+        '<div class="sub">' + App.esc(o.username) + " &middot; " + App.esc(Store.money(o.total)) + "</div></div>" +
+        '<span class="badge type-' + o.type + '">' + Orders.typeText[o.type] + "</span></li>";
+    }).join("") : '<li class="empty" style="display:block;border:0;background:none">No orders waiting.</li>';
 
-    statsEl.innerHTML =
-      stat("Products", items.length, "", "products.html") +
-      stat("Units in stock", units, "good", "products.html") +
-      stat("Low stock", low, low ? "low" : "", "products.html?status=low") +
-      stat("Sold out", out, out ? "out" : "", "products.html?status=out") +
-      '<div class="stat wide"><div class="label">Inventory value (at selling price)</div>' +
-      '<div class="value">' + App.esc(Store.money(value)) + "</div></div>";
-
-    // Restock list: out of stock first, then lowest stock
+    // Restock list: sold out first, then lowest stock
     var needs = items.filter(function (p) { return Store.status(p) !== "in"; })
       .sort(function (a, b) { return a.stock - b.stock; });
 
-    if (!needs.length) {
-      restockEl.innerHTML = '<li class="empty" style="display:block;border:0;background:none">Everything is well stocked.</li>';
-    } else {
-      restockEl.innerHTML = needs.map(function (p) {
-        var s = Store.status(p);
-        return '<li>' +
-          '<div class="grow"><div class="name">' + App.esc(p.name) + "</div>" +
-          '<div class="sub">' + p.stock + " left &middot; reorder at " + p.reorder + "</div></div>" +
-          '<span class="badge ' + s + '">' + App.statusText[s] + "</span>" +
-          '<button class="btn-small" type="button" data-restock="' + App.esc(p.id) + '">+10</button>' +
-          "</li>";
-      }).join("");
-    }
+    $("restockList").innerHTML = needs.length ? needs.map(function (p) {
+      var s = Store.status(p);
+      return '<li>' + thumb(p) +
+        '<div class="grow"><div class="name">' + App.esc(p.name) + "</div>" +
+        '<div class="sub">' + p.stock + " left &middot; reorder at " + p.reorder + "</div></div>" +
+        '<span class="badge ' + s + '">' + App.statusText[s] + "</span>" +
+        '<button class="btn-small" type="button" data-restock="' + App.esc(p.id) + '">+10</button>' +
+        "</li>";
+    }).join("") : '<li class="empty" style="display:block;border:0;background:none">Everything is well stocked.</li>';
 
     // Stock by category
     var cats = {};
@@ -63,27 +60,91 @@
     var names = Object.keys(cats).sort(function (a, b) { return cats[b] - cats[a]; });
     var max = Math.max.apply(null, names.map(function (n) { return cats[n]; }).concat([1]));
 
-    barsEl.innerHTML = names.length ? names.map(function (n) {
+    $("categoryBars").innerHTML = names.length ? names.map(function (n) {
       return '<div class="bar-row"><div class="bar-top"><span>' + App.esc(n) + "</span><span>" +
         cats[n] + ' units</span></div><div class="bar-track"><div class="bar-fill" style="width:' +
         Math.round((cats[n] / max) * 100) + '%"></div></div></div>';
     }).join("") : '<p class="empty">No products yet.</p>';
   }
 
-  restockEl.addEventListener("click", function (e) {
-    var btn = e.target.closest("[data-restock]");
-    if (!btn) return;
-    Store.adjustStock(btn.getAttribute("data-restock"), 10);
-    render();
-  });
+  // ----- Customer view -----
+  function renderCustomer() {
+    show("availablePanel", true);
+    show("myOrdersPanel", true);
 
-  document.getElementById("resetData").addEventListener("click", function (e) {
-    e.preventDefault();
-    if (confirm("Replace all products with the sample products? Your changes will be lost.")) {
-      Store.reset();
-      render();
+    var avail = Store.all().filter(function (p) { return p.stock > 0; });
+    $("availableList").innerHTML = avail.length ? avail.map(function (p) {
+      return '<li>' + thumb(p) + '<div class="grow"><div class="name">' + App.esc(p.name) + "</div>" +
+        '<div class="sub">' + App.esc(Store.money(p.price)) + " &middot; " + p.stock + " available</div></div>" +
+        '<a class="btn-small" href="products.html">Buy / Reserve</a></li>';
+    }).join("") : '<li class="empty" style="display:block;border:0;background:none">Everything is sold out right now. Check back soon!</li>';
+
+    var mine = Orders.mine(user.username).slice(0, 3);
+    $("myOrdersList").innerHTML = mine.length ? mine.map(function (o) {
+      return '<li><div class="grow"><div class="name">' + o.qty + " x " + App.esc(o.productName) + "</div>" +
+        '<div class="sub">' + Orders.typeText[o.type] + " &middot; " + App.esc(Store.money(o.total)) + "</div></div>" +
+        '<span class="badge ' + o.status + '">' + Orders.statusText[o.status] + "</span></li>";
+    }).join("") : '<li class="empty" style="display:block;border:0;background:none">You have no orders yet.</li>';
+  }
+
+  // ----- Footer: Manager unlock / lock -----
+  function renderFooter() {
+    var html = "Products, stock and orders are saved in this browser only (demo).<br />";
+    if (isAdmin) {
+      html += '<button class="link-btn" id="lockLink" type="button">Lock Manager access on this device</button>' +
+        ' &middot; <button class="link-btn" id="resetData" type="button">Reset to starting products</button>';
+    } else {
+      html += '<button class="link-btn" id="managerLink" type="button">Manager? Unlock Manager access</button>';
     }
+    $("footerNote").innerHTML = html;
+
+    var lock = $("lockLink");
+    if (lock) lock.addEventListener("click", function () { Auth.lockManager(); window.location.reload(); });
+
+    var reset = $("resetData");
+    if (reset) reset.addEventListener("click", function () {
+      if (confirm("Replace all products with the starting list? Your changes will be lost.")) {
+        Store.reset();
+        window.location.reload();
+      }
+    });
+
+    var open = $("managerLink");
+    if (open) open.addEventListener("click", function () {
+      $("mgrError").hidden = true;
+      $("mgrCode").value = "";
+      var d = $("managerDialog");
+      if (typeof d.showModal === "function") d.showModal(); else d.setAttribute("open", "");
+      $("mgrCode").focus();
+    });
+  }
+
+  // Manager dialog
+  var mgrDialog = $("managerDialog");
+  $("mgrCancel").addEventListener("click", function () {
+    if (typeof mgrDialog.close === "function") mgrDialog.close(); else mgrDialog.removeAttribute("open");
+  });
+  $("managerForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = this.querySelector("button[type=submit]");
+    btn.disabled = true;
+    Auth.unlockManager($("mgrCode").value)
+      .then(function () { window.location.reload(); })
+      .catch(function (err) {
+        btn.disabled = false;
+        $("mgrError").textContent = err.message || "Something went wrong.";
+        $("mgrError").hidden = false;
+      });
   });
 
-  render();
+  // Manager: quick +10 restock
+  $("restockList").addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-restock]");
+    if (!btn || !isAdmin) return;
+    try { Store.adjustStock(btn.getAttribute("data-restock"), 10); } catch (err) { alert(err.message); return; }
+    renderAdmin();
+  });
+
+  if (isAdmin) renderAdmin(); else renderCustomer();
+  renderFooter();
 })();

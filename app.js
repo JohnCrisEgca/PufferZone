@@ -1,6 +1,8 @@
-/* Shared code for the signed-in pages: theme toggle, logout, helpers. */
+/* Shared code for the signed-in pages: theme toggle, logout, role-based tabs, helpers. */
 var App = (function () {
   var root = document.documentElement;
+  var user = typeof Auth !== "undefined" ? Auth.current() : null;
+  var isAdmin = !!user && user.role === "admin";
 
   try {
     var saved = localStorage.getItem("theme");
@@ -33,5 +35,30 @@ var App = (function () {
 
   var STATUS_TEXT = { in: "In stock", low: "Low stock", out: "Sold out" };
 
-  return { esc: esc, statusText: STATUS_TEXT };
+  // ----- Tabs: the Manager and customers see different pages -----
+  var tabsEl = document.getElementById("tabs");
+  if (tabsEl && user) {
+    var page = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
+    var pending = isAdmin && typeof Orders !== "undefined" ? Orders.pendingCount() : 0;
+    var tabs = isAdmin
+      ? [["dashboard.html", "Dashboard"], ["products.html", "Products & Stock"],
+         ["orders.html", "Orders" + (pending ? ' <span class="tab-count">' + pending + "</span>" : "")]]
+      : [["dashboard.html", "Dashboard"], ["products.html", "Shop"], ["orders.html", "My Orders"]];
+
+    tabsEl.innerHTML = tabs.map(function (t) {
+      return '<a href="' + t[0] + '"' + (t[0] === page ? ' class="active" aria-current="page"' : "") + ">" +
+        (t[1].indexOf("<") === -1 ? esc(t[1]) : t[1].replace("&", "&amp;")) + "</a>";
+    }).join("");
+  }
+
+  // Small "Manager" badge in the top bar
+  var actions = document.querySelector(".top-actions");
+  if (actions && isAdmin) {
+    var badge = document.createElement("span");
+    badge.className = "role-badge";
+    badge.textContent = "Manager";
+    actions.insertBefore(badge, actions.firstChild);
+  }
+
+  return { esc: esc, statusText: STATUS_TEXT, user: user, isAdmin: isAdmin };
 })();

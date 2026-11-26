@@ -1,17 +1,25 @@
 /*
  * DEMO authentication - runs only in the visitor's own browser.
  *
- * Accounts and sessions are kept in localStorage/sessionStorage, so:
+ * Accounts, sessions and roles are kept in localStorage/sessionStorage, so:
  *   - an account created on one phone/computer does NOT exist on another device
- *   - anyone who can open the site can open the dashboard files directly
+ *   - the "Manager" role is only a screen-level switch on THIS device; it is not
+ *     real security, because anyone can edit their own browser's storage
  *
  * It is fine for trying out the design. Before real customers or real stock
- * data go through this site, replace register()/login()/current()/logout()
- * with a real backend (Firebase Auth, Supabase, your own server, etc.).
+ * data go through this site, replace register()/login()/current()/logout() and
+ * the manager functions with a real backend (Supabase, Firebase, your own
+ * server, etc.) where the role is checked on the server.
+ *
+ * Roles: "customer" (default for every new account) and "admin" (the Manager).
+ * An account becomes Manager by entering the Manager passcode (see config.js).
  */
 var Auth = (function () {
   var USERS_KEY = "pz_users";
   var SESSION_KEY = "pz_session";
+  var TRIES_KEY = "pz_mgr_tries";
+  var MAX_TRIES = 5;
+  var COOLDOWN_MS = 5 * 60 * 1000;
   var enc = new TextEncoder();
 
   function read(storage, key, fallback) {
@@ -73,7 +81,8 @@ var Auth = (function () {
 
     var salt = newSalt();
     return hashPassword(data.password, salt).then(function (hash) {
-      list.push({ username: username, email: email, salt: salt, hash: hash, createdAt: Date.now() });
+      // every new account is a customer; only the Manager passcode can change that
+      list.push({ username: username, email: email, salt: salt, hash: hash, role: "customer", createdAt: Date.now() });
       saveUsers(list);
       return { username: username, email: email };
     });
@@ -101,8 +110,75 @@ var Auth = (function () {
     });
   }
 
+  // The signed-in user, with their current role read from the account record.
   function current() {
-    return read(localStorage, SESSION_KEY, null) || read(sessionStorage, SESSION_KEY, null);
+    var s = read(localStorage, SESSION_KEY, null) || read(sessionStorage, SESSION_KEY, null);
+    if (!s) return null;
+    var rec = users().filter(function (u) { return u.username === s.username; })[0];
+    return {
+      username: s.username,
+      email: s.email,
+      role: rec && rec.role === "admin" ? "admin" : "customer",
+      at: s.at
+    };
+  }
+
+  function isAdmin() {
+    var u = current();
+    return !!u && u.role === "admin";
+  }
+
+  function setRole(role) {
+    var s = current();
+    if (!s) throw new Error("Please log in first.");
+    var list = users();
+    var rec = list.filter(function (u) { return u.username === s.username; })[0];
+    if (!rec) throw new Error("Account not found on this device.");
+    rec.role = role;
+    saveUsers(list);
+  }
+
+  // Passcodes are typed in many ways: ignore case, dashes and spaces.
+  function normalizeCode(code) {
+    return String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  function minutesLeft(tries) {
+    return Math.max(1, Math.ceil((tries.until - Date.now()) / 60000));
+  }
+
+  // Turn the signed-in account into the Manager by entering the Manager passcode.
+  function unlockManager(code) {
+    if (!current()) return Promise.reject(new Error("Please log in first."));
+    var cfg = window.PZ_CONFIG || {};
+    if (!cfg.managerSalt || !cfg.managerHash) {
+      return Promise.reject(new Error("Manager access is not set up for this site."));
+    }
+
+    var tries = read(localStorage, TRIES_KEY, { count: 0, until: 0 });
+    if (tries.until && tries.until > Date.now()) {
+      return Promise.reject(new Error("Too many wrong tries. Please wait " + minutesLeft(tries) + " minute(s)."));
+    }
+
+    var clean = normalizeCode(code);
+    if (!clean) return Promise.reject(new Error("Please enter the Manager passcode."));
+
+    return hashPassword(clean, cfg.managerSalt).then(function (hash) {
+      if (hash !== cfg.managerHash) {
+        tries.count = (tries.count || 0) + 1;
+        if (tries.count >= MAX_TRIES) { tries.until = Date.now() + COOLDOWN_MS; tries.count = 0; }
+        try { localStorage.setItem(TRIES_KEY, JSON.stringify(tries)); } catch (e) {}
+        throw new Error("Wrong Manager passcode.");
+      }
+      try { localStorage.removeItem(TRIES_KEY); } catch (e) {}
+      setRole("admin");
+      return true;
+    });
+  }
+
+  // Switch this account back to a customer on this device.
+  function lockManager() {
+    if (current()) setRole("customer");
   }
 
   function logout() {
@@ -126,6 +202,9 @@ var Auth = (function () {
     register: register,
     login: login,
     current: current,
+    isAdmin: isAdmin,
+    unlockManager: unlockManager,
+    lockManager: lockManager,
     logout: logout,
     requireLogin: requireLogin
   };
