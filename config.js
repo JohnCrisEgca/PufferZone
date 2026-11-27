@@ -16,7 +16,7 @@ var PZ_CONFIG = {
   managerSalt: "697eeb0a746d3b9dee46130474fafd44",
   managerHash: "966956bf372bb90282e9dd072c120511edae55a4f9a872aded3518e981025ef9",
   pairDiscount: 100,
-  supabaseUrl: "",
-  supabaseKey: "",
+  supabaseUrl: "https://omxmltvwszjasxxwsipb.supabase.co",
+  supabaseKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9teG1sdHZ3c3pqYXN4eHdzaXBiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3OTE2NDcsImV4cCI6MjExMTM2NzY0N30.L7RRiPvSQJ1fpExRGMnI1Ap8ji0qmvcGZUmw7WX8NcY",
   managerChatUrl: ""
 };
