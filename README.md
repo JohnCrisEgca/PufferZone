@@ -14,6 +14,13 @@ A responsive website for SmokeZone Puffers with a dark neon theme that matches t
 
 Customers can never change products or stock. A Buy or Reserve is only a request; stock only goes down when the Manager confirms it.
 
+## Prices
+
+- Every flavour is **₱300**.
+- Any **2 different flavours = ₱500** (₱100 off each pair; set by `pairDiscount` in `config.js`).
+- Two of the *same* flavour are not a pair (₱600). 3 different = ₱800, 4 different = ₱1,000.
+- One order can hold several flavours; the dialog shows the live total and how to get the pair deal.
+
 ## Becoming the Manager
 
 1. Log in with your own account.
@@ -48,6 +55,6 @@ Right now accounts, roles, sessions, products and orders are saved **in each vis
 - An account created on one device does not exist on another device.
 - **Stock and price changes made by the Manager are not seen by customers**, and **orders placed on a customer's phone are not seen on the Manager's phone**, because nothing is shared between devices.
 - The Manager role is only a screen-level switch on that device, so it is **not real security**: anyone can edit their own browser's storage.
-- The 10 flavours on first load are the starting list: Black Wave, Taro Ice Cream and Bacteria Monster are available, and the other 7 show **SOLD OUT**. The price (₱350) and the stock of 10 for the available flavours are **placeholders**; set the real numbers on the Products page.
+- The 10 flavours on first load are the starting list: Black Wave, Taro Ice Cream and Bacteria Monster are available, and the other 7 show **SOLD OUT**. The stock of 10 for the available flavours is a **placeholder**; set the real numbers on the Products page.
 
 Before using Buy/Reserve with real customers and real stock, connect the site to a shared database with server-side roles, such as Supabase or Firebase (or your own server). Replace `auth.js`, `store.js` and `orders-store.js`; their function names (`login`, `register`, `all`, `add`, `update`, `place`, `confirm`, ...) are the only places the pages talk to the data.

@@ -35,7 +35,7 @@
     // Orders waiting
     var pending = Orders.everyone().filter(function (o) { return o.status === "pending"; });
     $("pendingList").innerHTML = pending.length ? pending.slice(0, 3).map(function (o) {
-      return '<li><div class="grow"><div class="name">' + o.qty + " x " + App.esc(o.productName) + "</div>" +
+      return '<li><div class="grow"><div class="name">' + App.esc(Orders.itemsText(o)) + "</div>" +
         '<div class="sub">' + App.esc(o.username) + " &middot; " + App.esc(Store.money(o.total)) + "</div></div>" +
         '<span class="badge type-' + o.type + '">' + Orders.typeText[o.type] + "</span></li>";
     }).join("") : '<li class="empty" style="display:block;border:0;background:none">No orders waiting.</li>';
@@ -72,6 +72,9 @@
     show("availablePanel", true);
     show("myOrdersPanel", true);
 
+    var promo = Orders.promoHtml();
+    if (promo) { $("dashPromo").innerHTML = promo; $("dashPromo").hidden = false; }
+
     var avail = Store.all().filter(function (p) { return p.stock > 0; });
     $("availableList").innerHTML = avail.length ? avail.map(function (p) {
       return '<li>' + thumb(p) + '<div class="grow"><div class="name">' + App.esc(p.name) + "</div>" +
@@ -81,7 +84,7 @@
 
     var mine = Orders.mine(user.username).slice(0, 3);
     $("myOrdersList").innerHTML = mine.length ? mine.map(function (o) {
-      return '<li><div class="grow"><div class="name">' + o.qty + " x " + App.esc(o.productName) + "</div>" +
+      return '<li><div class="grow"><div class="name">' + App.esc(Orders.itemsText(o)) + "</div>" +
         '<div class="sub">' + Orders.typeText[o.type] + " &middot; " + App.esc(Store.money(o.total)) + "</div></div>" +
         '<span class="badge ' + o.status + '">' + Orders.statusText[o.status] + "</span></li>";
     }).join("") : '<li class="empty" style="display:block;border:0;background:none">You have no orders yet.</li>';

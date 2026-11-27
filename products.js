@@ -31,6 +31,9 @@
     var params = new URLSearchParams(window.location.search);
     if (["in", "low", "out"].indexOf(params.get("status")) !== -1) statusFilter.value = params.get("status");
   } else {
+    var promoEl = $("promo");
+    var promo = Orders.promoHtml();
+    if (promoEl && promo) { promoEl.innerHTML = promo; promoEl.hidden = false; }
     // Customers only care whether a flavour is available or sold out.
     statusFilter.innerHTML = '<option value="">All flavours</option>' +
       '<option value="avail">Available now</option><option value="out">Sold out</option>';
@@ -145,78 +148,119 @@
     dialogError.hidden = false;
   }
 
-  // ---------- Customer: Buy / Reserve dialog ----------
+  // ---------- Customer: Buy / Reserve dialog (one or more flavours) ----------
   var orderDlg = $("orderDialog");
   var orderBody = $("orderBody");
-  var state = null; // { product, type, qty }
+  var state = null; // { type, qtys: { productId: qty }, note, done }
 
   function chatUrl() {
     return (window.PZ_CONFIG && PZ_CONFIG.managerChatUrl) || "";
   }
 
+  function availableProducts() {
+    return Store.all().filter(function (p) { return p.stock > 0; });
+  }
+
+  function lines() {
+    return availableProducts().map(function (p) {
+      return { productId: p.id, qty: state.qtys[p.id] || 0, unitPrice: p.price };
+    });
+  }
+
   function renderOrderForm(error) {
-    var p = state.product;
     var label = Orders.typeText[state.type];
     var blurb = state.type === "buy"
-      ? "Send a request to buy this flavour. The Manager will confirm your order."
-      : "Ask the Manager to reserve this flavour for you. The Manager will confirm your reservation.";
+      ? "Send a request to buy. The Manager will confirm your order."
+      : "Ask the Manager to reserve these for you. The Manager will confirm your reservation.";
+    var promo = Orders.promoHtml();
+
+    var rows = availableProducts().map(function (p) {
+      var q = Math.min(state.qtys[p.id] || 0, p.stock);
+      state.qtys[p.id] = q;
+      return '<div class="pick" data-id="' + App.esc(p.id) + '">' +
+        (p.image ? '<img src="' + App.esc(p.image) + '" alt="" />' : "") +
+        '<div class="pick-info"><div class="t">' + App.esc(p.name) + '</div>' +
+          '<div class="s">' + App.esc(Store.money(p.price)) + " &middot; " + p.stock + " available</div></div>" +
+        '<div class="stepper">' +
+          '<button type="button" data-step="-1" aria-label="Less ' + App.esc(p.name) + '">&minus;</button>' +
+          '<span class="num">' + q + "</span>" +
+          '<button type="button" data-step="1" aria-label="More ' + App.esc(p.name) + '">+</button>' +
+        "</div></div>";
+    }).join("");
 
     orderBody.innerHTML =
       "<h2>" + label + "</h2>" +
-      '<div class="order-summary">' +
-        (p.image ? '<img src="' + App.esc(p.image) + '" alt="" />' : "") +
-        '<div><div class="t">' + App.esc(p.name) + '</div><div class="s">' + App.esc(Store.money(p.price)) +
-        " each &middot; " + p.stock + " available</div></div></div>" +
+      (promo ? '<p class="promo">' + promo + "</p>" : "") +
       '<p class="notice">' + blurb + "</p>" +
-      '<label>Quantity</label>' +
-      '<div class="stepper">' +
-        '<button type="button" id="qMinus" aria-label="Less">&minus;</button>' +
-        '<span class="num" id="qNum">' + state.qty + "</span>" +
-        '<button type="button" id="qPlus" aria-label="More">+</button>' +
-      "</div>" +
+      '<div class="picks">' + (rows || '<p class="empty">Everything is sold out right now.</p>') + "</div>" +
       '<label>Note for the Manager (optional)' +
         '<input type="text" id="oNote" maxlength="200" autocomplete="off" placeholder="e.g. pick-up time" />' +
       "</label>" +
-      '<p class="order-total" id="oTotal">Total: ' + App.esc(Store.money(p.price * state.qty)) + "</p>" +
+      '<div class="quote" id="oQuote"></div>' +
       '<p class="error" id="oError" role="alert"' + (error ? "" : " hidden") + ">" + App.esc(error || "") + "</p>" +
       '<div class="modal-actions">' +
         '<button class="btn-small" type="button" id="oCancel">Cancel</button>' +
         '<button class="btn-primary" type="button" id="oConfirm">Confirm ' + label + "</button>" +
       "</div>";
 
-    $("qMinus").addEventListener("click", function () { setQty(state.qty - 1); });
-    $("qPlus").addEventListener("click", function () { setQty(state.qty + 1); });
-    $("oCancel").addEventListener("click", function () { closeModal(orderDlg); });
-    $("oConfirm").addEventListener("click", confirmOrder);
+    $("oNote").value = state.note || "";
+    updateQuote();
   }
 
-  function setQty(n) {
-    state.qty = Math.max(1, Math.min(state.product.stock, n));
-    $("qNum").textContent = state.qty;
-    $("oTotal").textContent = "Total: " + Store.money(state.product.price * state.qty);
+  // Live total: pieces, the pair deal, and a hint on how to get it.
+  function updateQuote() {
+    var q = Orders.quote(lines());
+    var d = Orders.pairDiscount();
+    var html = "";
+
+    if (q.pieces === 0) {
+      html = '<p class="q-hint">Tap + to choose your flavour.</p>';
+    } else {
+      html += '<div class="q-row"><span>' + q.pieces + (q.pieces === 1 ? " piece" : " pieces") + "</span><span>" +
+        App.esc(Store.money(q.subtotal)) + "</span></div>";
+      if (q.discount > 0) {
+        html += '<div class="q-row deal"><span>Pair deal' + (q.pairs > 1 ? " x" + q.pairs : "") +
+          '</span><span>&minus;' + App.esc(Store.money(q.discount)) + "</span></div>";
+      }
+      html += '<div class="q-total"><span>Total</span><span>' + App.esc(Store.money(q.total)) + "</span></div>";
+
+      var othersAvailable = availableProducts().length > 1;
+      if (d > 0 && othersAvailable && q.pairs * 2 < q.pieces) {
+        html += '<p class="q-hint">Add a different flavour to save ' + App.esc(Store.money(d)) + "!</p>";
+      }
+    }
+    $("oQuote").innerHTML = html;
+
+    var confirmBtn = $("oConfirm");
+    if (confirmBtn) confirmBtn.disabled = q.pieces === 0;
   }
 
   function openOrder(id, type) {
     var p = Store.get(id);
     if (!p || p.stock <= 0) { render(); return; }
-    state = { product: p, type: type, qty: 1 };
+    state = { type: type, qtys: {}, note: "", done: null };
+    state.qtys[id] = 1;
     renderOrderForm();
     openModal(orderDlg);
   }
 
   function confirmOrder() {
-    var note = $("oNote").value;
-    var fresh = Store.get(state.product.id);
+    state.note = $("oNote").value;
+    var picks = [];
+    availableProducts().forEach(function (p) {
+      var q = state.qtys[p.id] || 0;
+      if (q > 0) picks.push({ product: p, qty: q });
+    });
+
     var order;
     try {
-      order = Orders.place(user, fresh, state.qty, state.type, note);
+      order = Orders.place(user, picks, state.type, state.note);
     } catch (err) {
-      state.product = fresh || state.product;
-      if (fresh) state.qty = Math.max(1, Math.min(fresh.stock, state.qty));
       renderOrderForm(err.message);
       render();
       return;
     }
+    state.done = order;
     renderOrderDone(order);
     render();
   }
@@ -228,10 +272,16 @@
         Orders.typeText[order.type].toLowerCase() + ' request. Your order text is copied &mdash; paste it in the chat.</p>'
       : '<p class="notice">Demo mode: this order is saved on this device only. It has <strong>not</strong> been sent to the shop yet.</p>';
 
+    var lineHtml = order.items.map(function (it) {
+      return "<div>" + it.qty + " x " + App.esc(it.name) + "</div>";
+    }).join("");
+
     orderBody.innerHTML =
       "<h2>" + (order.type === "buy" ? "Order saved" : "Reservation saved") + "</h2>" +
-      '<p class="order-total">' + order.qty + " x " + App.esc(order.productName) + "<br />" +
-        App.esc(Store.money(order.total)) + " &middot; Pending</p>" +
+      '<div class="order-total">' + lineHtml +
+        (order.discount ? '<div class="q-row deal"><span>Pair deal</span><span>&minus;' + App.esc(Store.money(order.discount)) + "</span></div>" : "") +
+        '<div class="q-total"><span>Total</span><span>' + App.esc(Store.money(order.total)) + "</span></div>" +
+        '<div class="o-meta">Pending</div></div>' +
       channel +
       '<p class="notice good" id="sentMsg" hidden>Order text copied. Paste it in the chat.</p>' +
       '<div class="modal-actions stack">' +
@@ -239,15 +289,33 @@
         '<a class="btn-small" href="orders.html" style="text-align:center;line-height:46px;text-decoration:none">View my orders</a>' +
         '<button class="btn-small" type="button" id="doneBtn">Close</button>' +
       "</div>";
-
-    $("doneBtn").addEventListener("click", function () { closeModal(orderDlg); });
-    var send = $("sendBtn");
-    if (send) send.addEventListener("click", function () {
-      try { navigator.clipboard.writeText(Orders.summary(order)); } catch (e) {}
-      $("sentMsg").hidden = false;
-      window.open(url, "_blank", "noopener");
-    });
   }
+
+  // One listener for everything inside the dialog (it is re-drawn often).
+  orderBody.addEventListener("click", function (e) {
+    var t = e.target.closest("button");
+    if (!t || !state) return;
+
+    if (t.hasAttribute("data-step")) {
+      var row = t.closest(".pick");
+      var p = Store.get(row.getAttribute("data-id"));
+      if (!p) return;
+      var next = (state.qtys[p.id] || 0) + Number(t.getAttribute("data-step"));
+      state.qtys[p.id] = Math.max(0, Math.min(p.stock, next));
+      row.querySelector(".num").textContent = state.qtys[p.id];
+      var err = $("oError");
+      if (err) err.hidden = true;
+      updateQuote();
+    } else if (t.id === "oCancel" || t.id === "doneBtn") {
+      closeModal(orderDlg);
+    } else if (t.id === "oConfirm") {
+      confirmOrder();
+    } else if (t.id === "sendBtn" && state.done) {
+      try { navigator.clipboard.writeText(Orders.summary(state.done)); } catch (e2) {}
+      $("sentMsg").hidden = false;
+      window.open(chatUrl(), "_blank", "noopener");
+    }
+  });
 
   // ---------- Events ----------
   listEl.addEventListener("click", function (e) {

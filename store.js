@@ -4,13 +4,15 @@
  * Edit prices and stock on the Products page, or replace this file's
  * functions with calls to your real database later.
  *
- * NOTE: price (350) and the stock of 10 for the available flavours are
- * placeholders - set the real numbers on the Products page.
+ * Every flavour is P300. Buying 2 DIFFERENT flavours is P500 (see orders-store.js).
+ * NOTE: the stock of 10 for the available flavours is a placeholder - set the
+ * real numbers on the Products page.
  */
 var Store = (function () {
   // Bump this when the starting product list changes (old saved data is ignored).
   var KEY = "pz_products_v2";
   var OLD_KEYS = ["pz_products"];
+  var PRICE_FLAG = "pz_price_300"; // one-time: old P350 placeholder -> P300
 
   var PHOTO_DIR = "assets/products/";
 
@@ -46,7 +48,7 @@ var Store = (function () {
         sku: "PZ-" + ("000" + (i + 1)).slice(-3),
         name: f.name,
         category: "Disposables",
-        price: 350,
+        price: 300,
         stock: f.stock,
         reorder: 3,
         image: PHOTO_DIR + f.photo + ".jpg"
@@ -59,10 +61,23 @@ var Store = (function () {
     return list;
   }
 
+  // Browsers that already saved the old P350 placeholder get P300, without
+  // touching stock or any price the Manager set on purpose.
+  function migrate(list) {
+    try {
+      if (!localStorage.getItem(PRICE_FLAG)) {
+        list.forEach(function (p) { if (p.price === 350) p.price = 300; });
+        save(list);
+        localStorage.setItem(PRICE_FLAG, "1");
+      }
+    } catch (e) {}
+    return list;
+  }
+
   function all() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) return migrate(JSON.parse(raw));
     } catch (e) {}
     try { OLD_KEYS.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
     return save(seed());

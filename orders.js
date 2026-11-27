@@ -57,11 +57,12 @@
                   '<button class="btn-small danger" type="button" data-act="cancel">Cancel order</button>';
       }
       return '<li class="order" data-id="' + App.esc(o.id) + '">' +
-        (o.image ? '<img src="' + App.esc(o.image) + '" alt="" />' : "<div></div>") +
-        '<div><div class="o-title">' + o.qty + " x " + App.esc(o.productName) + "</div>" +
+        (o.items[0] && o.items[0].image ? '<img src="' + App.esc(o.items[0].image) + '" alt="" />' : "<div></div>") +
+        '<div><div class="o-title">' + o.items.map(function (it) { return it.qty + " x " + App.esc(it.name); }).join("<br />") + "</div>" +
           '<div class="o-meta">' + (isAdmin ? "By " + App.esc(o.username) + " &middot; " : "") + App.esc(fmtDate(o.createdAt)) +
           (o.note ? "<br />Note: " + App.esc(o.note) : "") + "</div></div>" +
-        '<div class="o-total">' + App.esc(Store.money(o.total)) + "</div>" +
+        '<div class="o-total">' + App.esc(Store.money(o.total)) +
+          (o.discount ? '<div class="o-saved">pair deal &minus;' + App.esc(Store.money(o.discount)) + "</div>" : "") + "</div>" +
         '<div class="o-bottom">' +
           '<span class="badge type-' + o.type + '">' + Orders.typeText[o.type] + "</span>" +
           '<span class="badge ' + o.status + '">' + Orders.statusText[o.status] + "</span>" +

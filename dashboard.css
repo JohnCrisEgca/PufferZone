@@ -366,3 +366,42 @@ a.stat:hover { border-color: var(--cyan); }
 .demo-note .link-btn { font-size: inherit; }
 
 #availableList .name, #pendingList .name, #myOrdersList .name { white-space: normal; }
+
+/* ---------- Pair deal: promo, flavour picker, live total ---------- */
+.promo {
+  margin: 14px 0 0; padding: 12px 14px; border-radius: 16px; text-align: center;
+  font-size: 0.95rem; line-height: 1.4; color: var(--text);
+  background: linear-gradient(100deg, rgba(255, 46, 147, 0.2), rgba(138, 75, 255, 0.2));
+  border: 1px solid var(--ring-1);
+}
+.promo strong { color: var(--text); }
+.panel .promo { margin: 0 0 12px; }
+.modal .promo { margin: 0 0 12px; }
+
+#orderDialog { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.picks { display: grid; gap: 10px; margin-bottom: 14px; }
+.pick {
+  display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 16px;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.pick img { width: 52px; height: 44px; border-radius: 10px; object-fit: cover; background: #fff; flex: none; }
+.pick-info { flex: 1; min-width: 0; }
+.pick-info .t { font-weight: 800; font-size: 0.92rem; line-height: 1.25; color: var(--text); }
+.pick-info .s { color: var(--muted); font-size: 0.8rem; margin-top: 2px; font-weight: 600; }
+.pick .stepper { margin: 0; gap: 8px; flex: none; }
+.pick .stepper button { width: 38px; height: 38px; font-size: 1.15rem; }
+.pick .stepper .num { min-width: 28px; font-size: 1.1rem; color: var(--text); }
+
+.quote { margin: 4px 0 14px; padding: 12px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+.q-row { display: flex; justify-content: space-between; gap: 12px; font-size: 0.9rem; color: var(--muted); margin-bottom: 6px; }
+.q-row.deal { color: var(--green); font-weight: 700; }
+:root[data-theme="light"] .q-row.deal { color: #0d8a3a; }
+.q-total { display: flex; justify-content: space-between; font-weight: 800; font-size: 1.2rem; }
+.q-hint { margin-top: 8px; font-size: 0.85rem; color: var(--yellow); font-weight: 700; }
+:root[data-theme="light"] .q-hint { color: #8a6d00; }
+.order-total .q-row, .order-total .q-total { margin-top: 6px; }
+.order-total .o-meta { color: var(--muted); font-size: 0.82rem; font-weight: 600; margin-top: 6px; }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
+.order .o-saved { color: var(--green); font-size: 0.75rem; font-weight: 700; margin-top: 2px; }
+:root[data-theme="light"] .order .o-saved { color: #0d8a3a; }
+.q-row span:last-child, .q-total span:last-child { white-space: nowrap; }
