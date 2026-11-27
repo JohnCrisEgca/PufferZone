@@ -92,8 +92,12 @@
 
   // ----- Footer: Manager unlock / lock -----
   function renderFooter() {
-    var html = "Products, stock and orders are saved in this browser only (demo).<br />";
-    if (isAdmin) {
+    var html = App.remote
+      ? "Connected to the shop database. Products, stock and orders are the same on every device.<br />"
+      : "Products, stock and orders are saved in this browser only (demo).<br />";
+    if (App.remote) {
+      // the Manager role is set in the database, so there is nothing to unlock or reset here
+    } else if (isAdmin) {
       html += '<button class="link-btn" id="lockLink" type="button">Lock Manager access on this device</button>' +
         ' &middot; <button class="link-btn" id="resetData" type="button">Reset to starting products</button>';
     } else {
@@ -144,10 +148,14 @@
   $("restockList").addEventListener("click", function (e) {
     var btn = e.target.closest("[data-restock]");
     if (!btn || !isAdmin) return;
-    try { Store.adjustStock(btn.getAttribute("data-restock"), 10); } catch (err) { alert(err.message); return; }
-    renderAdmin();
+    btn.disabled = true;
+    Store.adjustStock(btn.getAttribute("data-restock"), 10).then(renderAdmin, function (err) {
+      btn.disabled = false;
+      alert(err.message);
+    });
   });
 
-  if (isAdmin) renderAdmin(); else renderCustomer();
   renderFooter();
+  // shows the shared data once it has loaded, and again every time it refreshes
+  App.ready(function () { if (isAdmin) renderAdmin(); else renderCustomer(); });
 })();

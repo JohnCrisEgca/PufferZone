@@ -13,6 +13,10 @@
  *
  * Roles: "customer" (default for every new account) and "admin" (the Manager).
  * An account becomes Manager by entering the Manager passcode (see config.js).
+ *
+ * DATABASE MODE (PZ.remote, see db.js): accounts live in Supabase Auth, the role
+ * is stored in the database (public.profiles) and can only be set by the shop
+ * owner in the Supabase dashboard. The passcode is not used in that mode.
  */
 var Auth = (function () {
   var USERS_KEY = "pz_users";
@@ -68,6 +72,7 @@ var Auth = (function () {
   }
 
   function register(data) {
+    if (PZ.remote) return remoteRegister(data);
     var username = (data.username || "").trim();
     var email = (data.email || "").trim();
     var list = users();
@@ -89,6 +94,7 @@ var Auth = (function () {
   }
 
   function login(identifier, password, remember) {
+    if (PZ.remote) return remoteLogin(identifier, password, remember);
     var id = (identifier || "").trim().toLowerCase();
     var user = users().filter(function (u) {
       return u.username.toLowerCase() === id || u.email.toLowerCase() === id;
@@ -112,6 +118,7 @@ var Auth = (function () {
 
   // The signed-in user, with their current role read from the account record.
   function current() {
+    if (PZ.remote) return remoteCurrent();
     var s = read(localStorage, SESSION_KEY, null) || read(sessionStorage, SESSION_KEY, null);
     if (!s) return null;
     var rec = users().filter(function (u) { return u.username === s.username; })[0];
@@ -129,6 +136,7 @@ var Auth = (function () {
   }
 
   function setRole(role) {
+    if (PZ.remote) throw new Error("The Manager role is set by the shop owner in the database.");
     var s = current();
     if (!s) throw new Error("Please log in first.");
     var list = users();
@@ -149,6 +157,7 @@ var Auth = (function () {
 
   // Turn the signed-in account into the Manager by entering the Manager passcode.
   function unlockManager(code) {
+    if (PZ.remote) return Promise.reject(new Error("The Manager role is set by the shop owner in the database."));
     if (!current()) return Promise.reject(new Error("Please log in first."));
     var cfg = window.PZ_CONFIG || {};
     if (!cfg.managerSalt || !cfg.managerHash) {
@@ -178,23 +187,99 @@ var Auth = (function () {
 
   // Switch this account back to a customer on this device.
   function lockManager() {
-    if (current()) setRole("customer");
+    if (!PZ.remote && current()) setRole("customer");
   }
 
   // Manager only: the accounts saved on this device. Passwords (salt/hash) are never returned.
   function listUsers() {
     if (!isAdmin()) throw new Error("Only the Manager can see the users list.");
+    if (PZ.remote) return remoteUsers.slice();
     return users().map(function (u) {
       return { username: u.username, email: u.email, role: u.role === "admin" ? "admin" : "customer", createdAt: u.createdAt || 0 };
     }).sort(function (a, b) { return b.createdAt - a.createdAt; });
   }
 
   function logout() {
+    if (PZ.remote) {
+      PZ.auth.signOut();
+      PZ.clearSession();
+      return;
+    }
     try {
       localStorage.removeItem(SESSION_KEY);
       sessionStorage.removeItem(SESSION_KEY);
     } catch (e) {}
   }
+
+  // ---------------- Database mode (Supabase) ----------------
+
+  var remoteUsers = [];   // Manager only: every profile, loaded from the database
+
+  function friendly(err) {
+    var m = String((err && err.message) || "");
+    if (/already registered|already been registered|user_already_exists/i.test(m + (err.code || ""))) return new Error("That email is already registered.");
+    if (/invalid login credentials|invalid_credentials/i.test(m + (err.code || ""))) return new Error("Invalid email or password.");
+    if (/email not confirmed|email_not_confirmed/i.test(m + (err.code || ""))) return new Error("Please confirm your email first (check your inbox), then log in.");
+    if (/database error saving new user/i.test(m)) return new Error("That username or email is already registered.");
+    if (/password/i.test(m) && /(short|least|weak|characters)/i.test(m)) return new Error("Password must be at least 8 characters.");
+    if (/rate limit|too many/i.test(m)) return new Error("Too many tries. Please wait a few minutes and try again.");
+    return err;
+  }
+
+  function remoteRegister(data) {
+    var username = (data.username || "").trim();
+    var email = (data.email || "").trim();
+    if (!/^[A-Za-z0-9_.-]{3,30}$/.test(username)) {
+      return Promise.reject(new Error("Username must be 3-30 letters, numbers, dots, dashes or underscores."));
+    }
+    return PZ.api.rpcPublic("username_available", { p_username: username }).then(function (free) {
+      if (free === false) throw new Error("That username is already taken.");
+      return PZ.auth.signUp(email, data.password, username);
+    }).then(function (res) {
+      // With "Confirm email" turned on in Supabase there is no session until the email is confirmed.
+      return { username: username, email: email, needsConfirm: !(res && res.access_token) };
+    }).catch(function (err) { throw friendly(err); });
+  }
+
+  function remoteLogin(identifier, password, remember) {
+    var email = (identifier || "").trim();
+    if (email.indexOf("@") === -1) {
+      return Promise.reject(new Error("Please log in with your email address."));
+    }
+    var s;
+    return PZ.auth.signIn(email, password).then(function (res) {
+      s = res;
+      return PZ.auth.profile(res.user.id, res.access_token);
+    }).then(function (profile) {
+      if (!profile) throw new Error("Account not found.");
+      s.profile = profile;
+      s.user = { id: s.user.id, email: s.user.email };
+      PZ.saveSession(s, !!remember);
+      return { username: profile.username, email: profile.email };
+    }).catch(function (err) { throw friendly(err); });
+  }
+
+  function remoteCurrent() {
+    var s = PZ.session();
+    if (!s || !s.profile) return null;
+    return {
+      username: s.profile.username,
+      email: s.profile.email || (s.user && s.user.email) || "",
+      role: s.profile.role === "admin" ? "admin" : "customer",
+      at: s.expires_at
+    };
+  }
+
+  // Manager: every account, newest first (the database only allows this for the Manager).
+  PZ.addLoader(function () {
+    if (!PZ.remote || !PZ.session() || !isAdmin()) { remoteUsers = []; return Promise.resolve(); }
+    return PZ.api.get("profiles", "select=username,email,role,created_at&order=created_at.desc&limit=5000").then(function (rows) {
+      remoteUsers = (rows || []).map(function (u) {
+        return { username: u.username, email: u.email, role: u.role === "admin" ? "admin" : "customer",
+                 createdAt: u.created_at ? Date.parse(u.created_at) : 0 };
+      });
+    });
+  });
 
   // Call at the top of pages that need a signed-in user.
   function requireLogin() {

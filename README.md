@@ -26,6 +26,10 @@ Customers can never change products or stock. A Buy or Reserve is only a request
 
 ## Becoming the Manager
 
+*Database mode:* register, then set your role once in the Supabase SQL Editor (see SETUP-DATABASE.md, step 5). The passcode below is for demo mode only.
+
+*Demo mode:*
+
 1. Log in with your own account.
 2. On the Dashboard, tap **Manager? Unlock Manager access** (bottom of the page).
 3. Enter the Manager passcode. The account becomes the Manager on that device (a **Manager** badge shows at the top).
@@ -33,9 +37,23 @@ Customers can never change products or stock. A Buy or Reserve is only a request
 
 The passcode is stored in `config.js` only as a salted hash, never as plain text. After 5 wrong tries the unlock is paused for 5 minutes.
 
+## Shared database (Supabase)
+
+Fill in `supabaseUrl` and `supabaseKey` in `config.js` (guide: [SETUP-DATABASE.md](SETUP-DATABASE.md)) and the site switches from demo mode to **database mode**:
+
+- accounts, products, stock and orders are shared on every device
+- the **Manager** (set once in the database) is the only one who can change products and stock, confirm orders, and see all users, all orders, who bought and the total earned
+- the rules are enforced by the database itself (`supabase/schema.sql`, Row Level Security): prices are worked out on the server, customers can only see their own orders, and nobody can promote themselves
+- customers log in with their email
+
+Without those two values the site stays in demo mode.
+
 ## Files
 
-- `config.js` – Manager passcode hash and the optional `managerChatUrl`
+- `config.js` – database connection (`supabaseUrl`, `supabaseKey`), Manager passcode hash (demo mode) and the optional `managerChatUrl`
+- `db.js` – talks to the Supabase database
+- `supabase/schema.sql` – database tables, security rules and order functions
+- `SETUP-DATABASE.md` – how to connect the database
 - `style.css` – shared theme colors and login/register styling
 - `dashboard.css` – dashboard, shop and orders styling
 - `auth.js` – demo login/register/session and roles (see warning below)
@@ -51,13 +69,13 @@ Open `index.html` in a browser, or host the folder on any static host (this repo
 
 To let customers send their order to you, set `managerChatUrl` in `config.js` to your Messenger link (for example `https://m.me/YourPageName`). Customers then get a **Send to manager** button that copies their order text and opens your chat.
 
-## Important: demo login and data
+## Important: demo mode (no database connected)
 
-Right now accounts, roles, sessions, products and orders are saved **in each visitor's own browser** (localStorage). That means:
+While `supabaseUrl` / `supabaseKey` are empty, accounts, roles, sessions, products and orders are saved **in each visitor's own browser** (localStorage). That means:
 
 - An account created on one device does not exist on another device, so the Sales page only lists the users and orders saved on the Manager's own device.
 - **Stock and price changes made by the Manager are not seen by customers**, and **orders placed on a customer's phone are not seen on the Manager's phone**, because nothing is shared between devices.
 - The Manager role is only a screen-level switch on that device, so it is **not real security** (this also applies to the Sales page: it is hidden from customers on screen, but not truly secret until a real backend is used): anyone can edit their own browser's storage.
 - The 10 flavours on first load are the starting list: Black Wave, Taro Ice Cream and Bacteria Monster are available, and the other 7 show **SOLD OUT**. The stock of 10 for the available flavours is a **placeholder**; set the real numbers on the Products page.
 
-Before using Buy/Reserve with real customers and real stock, connect the site to a shared database with server-side roles, such as Supabase or Firebase (or your own server). Replace `auth.js`, `store.js` and `orders-store.js`; their function names (`login`, `register`, `all`, `add`, `update`, `place`, `confirm`, ...) are the only places the pages talk to the data.
+Before using Buy/Reserve with real customers and real stock, connect the database (see above).

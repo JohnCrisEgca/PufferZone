@@ -13,6 +13,10 @@
  * A customer's request NEVER changes stock. Only the Manager can confirm an
  * order, and confirming it takes the quantities out of stock.
  *
+ * DATABASE MODE (PZ.remote, see db.js): orders are saved in Supabase. The database works
+ * out the price and checks stock itself (supabase/schema.sql, place_order), and only the
+ * Manager can confirm, mark as bought, or see every order.
+ *
  * DEMO: orders are saved in this browser only (localStorage). An order placed on
  * a customer's phone is not visible on the Manager's phone until the site is
  * connected to a shared database. Replace the functions below when that happens.
@@ -20,11 +24,53 @@
 var Orders = (function () {
   var KEY = "pz_orders_v1";
 
+  function P(fn) {
+    try { return Promise.resolve(fn()); } catch (e) { return Promise.reject(e); }
+  }
+
+  var cache = [];          // database mode: the orders this user may see
+  var discountFromDb = null;
+
+  function fromRow(r) {
+    return {
+      id: r.id, createdAt: Date.parse(r.created_at) || 0, type: r.type, status: r.status,
+      username: r.username, email: r.email,
+      items: (r.items || []).map(function (it) {
+        return { productId: it.productId, name: it.name, image: it.image || "", unitPrice: Number(it.unitPrice) || 0, qty: Number(it.qty) || 0 };
+      }),
+      pieces: Number(r.pieces) || 0, subtotal: Number(r.subtotal) || 0, discount: Number(r.discount) || 0,
+      total: Number(r.total) || 0, note: r.note || "",
+      decidedAt: r.decided_at ? Date.parse(r.decided_at) : undefined,
+      paidAt: r.paid_at ? Date.parse(r.paid_at) : undefined
+    };
+  }
+
+  function put(row) {
+    var o = fromRow(row);
+    var found = false;
+    cache = cache.map(function (x) { if (x.id === o.id) { found = true; return o; } return x; });
+    if (!found) cache.push(o);
+    return o;
+  }
+
+  PZ.addLoader(function () {
+    if (!PZ.remote || !PZ.session()) return Promise.resolve();
+    return Promise.all([
+      PZ.api.get("orders", "select=*&order=created_at.desc&limit=5000"),
+      PZ.api.get("settings", "select=key,value&key=eq.pair_discount")
+    ]).then(function (r) {
+      cache = (r[0] || []).map(fromRow);
+      var d = r[1] && r[1][0] ? Number(r[1][0].value) : NaN;
+      discountFromDb = d >= 0 ? d : null;
+    });
+  });
+
   function uid() {
     return "o" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
   function pairDiscount() {
+    if (PZ.remote && discountFromDb !== null) return discountFromDb;
     var d = window.PZ_CONFIG ? Number(PZ_CONFIG.pairDiscount) : NaN;
     return d >= 0 ? d : 100;
   }
@@ -56,6 +102,7 @@ var Orders = (function () {
   }
 
   function all() {
+    if (PZ.remote) return cache.map(function (o) { return Object.assign({}, o); });
     try {
       var raw = localStorage.getItem(KEY);
       var list = raw ? JSON.parse(raw) : [];
@@ -89,7 +136,7 @@ var Orders = (function () {
   }
 
   // picks: [{ product, qty }]   type: "buy" | "reserve"
-  function place(user, picks, type, note) {
+  function localPlace(user, picks, type, note) {
     if (!user) throw new Error("Please log in first.");
     if (type !== "buy" && type !== "reserve") throw new Error("Unknown order type.");
 
@@ -131,7 +178,7 @@ var Orders = (function () {
   }
 
   // Manager: confirm a pending order. This is the ONLY place an order changes stock.
-  function confirm(id) {
+  function localConfirm(id) {
     if (typeof Auth === "undefined" || !Auth.isAdmin()) throw new Error("Only the Manager can confirm orders.");
     var list = all();
     var o = find(list, id);
@@ -153,7 +200,7 @@ var Orders = (function () {
   }
 
   // Manager can cancel any pending order; a customer can cancel their own pending order.
-  function cancel(id, user) {
+  function localCancel(id, user) {
     var list = all();
     var o = find(list, id);
     if (!o) throw new Error("Order not found.");
@@ -166,8 +213,56 @@ var Orders = (function () {
     return o;
   }
 
-  // Manager: a confirmed reservation was picked up and paid. Only then does it count as earnings.
+
+  // ---- changes (all return a Promise) ----
+
+  function place(user, picks, type, note) {
+    if (!PZ.remote) return P(function () { return localPlace(user, picks, type, note); });
+    return P(function () {
+      if (!user) throw new Error("Please log in first.");
+      if (type !== "buy" && type !== "reserve") throw new Error("Unknown order type.");
+      var items = [];
+      (picks || []).forEach(function (pk) {
+        var q = Math.floor(Number(pk.qty));
+        if (!(q >= 1)) return;
+        if (!pk.product) throw new Error("That product no longer exists.");
+        items.push({ product_id: pk.product.id, qty: q });
+      });
+      if (!items.length) throw new Error("Please choose at least 1 flavour.");
+      return PZ.api.rpc("place_order", { p_type: type, p_items: items, p_note: String(note || "").trim().slice(0, 200) });
+    }).then(function (row) { return put(row); }, function (err) {
+      // stock may have changed while the customer was choosing: show the latest numbers
+      Store.reload().catch(function () {});
+      throw err;
+    });
+  }
+
+  function confirm(id) {
+    if (!PZ.remote) return P(function () { return localConfirm(id); });
+    return P(function () {
+      if (!Auth.isAdmin()) throw new Error("Only the Manager can confirm orders.");
+      return PZ.api.rpc("confirm_order", { p_id: id });
+    }).then(function (row) {
+      var o = put(row);
+      return Store.reload().then(function () { return o; });
+    }, function (err) { Store.reload().catch(function () {}); throw err; });
+  }
+
+  function cancel(id, user) {
+    if (!PZ.remote) return P(function () { return localCancel(id, user); });
+    return P(function () { return PZ.api.rpc("cancel_order", { p_id: id }); }).then(function (row) { return put(row); });
+  }
+
   function markBought(id) {
+    if (!PZ.remote) return P(function () { return localMarkBought(id); });
+    return P(function () {
+      if (!Auth.isAdmin()) throw new Error("Only the Manager can do this.");
+      return PZ.api.rpc("mark_bought", { p_id: id });
+    }).then(function (row) { return put(row); });
+  }
+
+  // Manager: a confirmed reservation was picked up and paid. Only then does it count as earnings.
+  function localMarkBought(id) {
     if (typeof Auth === "undefined" || !Auth.isAdmin()) throw new Error("Only the Manager can do this.");
     var list = all();
     var o = find(list, id);

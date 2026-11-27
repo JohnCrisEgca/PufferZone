@@ -18,7 +18,11 @@
     : "Your buy and reservation requests.";
 
   // Be honest about what this demo can and cannot do.
-  $("orderNotice").innerHTML = isAdmin
+  $("orderNotice").innerHTML = App.remote
+    ? (isAdmin
+        ? "Orders from every customer appear here. Confirm an order to take it out of stock."
+        : "Your orders are sent to the shop. The Manager will confirm them here.")
+    : isAdmin
     ? "Demo mode: you only see orders placed <strong>on this device</strong>. Orders from customers' phones will show here once the site is connected to a shared database."
     : (chatUrl()
         ? "Tap <strong>Send to manager</strong> on a pending order so the Manager receives it."
@@ -38,6 +42,7 @@
   }
 
   function render() {
+    App.renderTabs(); // keeps the waiting-orders count on the Orders tab up to date
     var st = filterEl.value;
     var all = isAdmin ? Orders.everyone() : Orders.mine(user.username);
     var items = all.filter(function (o) { return !st || o.status === st; });
@@ -55,7 +60,7 @@
       } else if (isAdmin && o.type === "reserve" && o.status === "confirmed" && !o.paidAt) {
         actions = '<button class="btn-small good" type="button" data-act="bought">Mark as bought</button>';
       } else if (pending) {
-        actions = (chatUrl() ? '<button class="btn-small good" type="button" data-act="send">Send to manager</button>' : "") +
+        actions = (chatUrl() && !App.remote ? '<button class="btn-small good" type="button" data-act="send">Send to manager</button>' : "") +
                   '<button class="btn-small danger" type="button" data-act="cancel">Cancel order</button>';
       }
       return '<li class="order" data-id="' + App.esc(o.id) + '">' +
@@ -82,30 +87,27 @@
     var act = btn.getAttribute("data-act");
     showError("");
 
-    try {
-      if (act === "confirm") {
-        Orders.confirm(id);
-      } else if (act === "bought") {
-        if (!confirm("Customer picked up and paid for this reservation?")) return;
-        Orders.markBought(id);
-      } else if (act === "cancel") {
-        if (!confirm("Cancel this order?")) return;
-        Orders.cancel(id, user);
-      } else if (act === "send") {
-        var o = Orders.mine(user.username).filter(function (x) { return x.id === id; })[0];
-        if (o) {
-          try { navigator.clipboard.writeText(Orders.summary(o)); } catch (err) {}
-          showError("");
-          window.open(chatUrl(), "_blank", "noopener");
-        }
-        return;
+    var job;
+    if (act === "confirm") {
+      job = Orders.confirm(id);
+    } else if (act === "bought") {
+      if (!confirm("Customer picked up and paid for this reservation?")) return;
+      job = Orders.markBought(id);
+    } else if (act === "cancel") {
+      if (!confirm("Cancel this order?")) return;
+      job = Orders.cancel(id, user);
+    } else if (act === "send") {
+      var o = Orders.mine(user.username).filter(function (x) { return x.id === id; })[0];
+      if (o) {
+        try { navigator.clipboard.writeText(Orders.summary(o)); } catch (err) {}
+        window.open(chatUrl(), "_blank", "noopener");
       }
-    } catch (err) {
-      showError(err.message);
+      return;
     }
-    render();
+    btn.disabled = true;
+    job.then(render, function (err) { showError(err.message); render(); });
   });
 
   filterEl.addEventListener("change", render);
-  render();
+  App.ready(render); // once the shared data has loaded, and again every time it refreshes
 })();

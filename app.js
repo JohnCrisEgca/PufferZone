@@ -37,7 +37,8 @@ var App = (function () {
 
   // ----- Tabs: the Manager and customers see different pages -----
   var tabsEl = document.getElementById("tabs");
-  if (tabsEl && user) {
+  function renderTabs() {
+    if (!tabsEl || !user) return;
     var page = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
     var pending = isAdmin && typeof Orders !== "undefined" ? Orders.pendingCount() : 0;
     var tabs = isAdmin
@@ -51,6 +52,9 @@ var App = (function () {
         (t[1].indexOf("<") === -1 ? esc(t[1]) : t[1].replace("&", "&amp;")) + "</a>";
     }).join("");
   }
+  renderTabs(); // right away (without the waiting-orders count) ...
+  PZ.ready(renderTabs); // ... and again once the shared data has loaded
+  PZ.onData(renderTabs);
 
   // Small "Manager" badge in the top bar
   var actions = document.querySelector(".top-actions");
@@ -61,5 +65,10 @@ var App = (function () {
     actions.insertBefore(badge, actions.firstChild);
   }
 
-  return { esc: esc, statusText: STATUS_TEXT, user: user, isAdmin: isAdmin };
+  // Plain-English line about where the data lives (used in notices).
+  var remote = !!(typeof PZ !== "undefined" && PZ.remote);
+
+  return { esc: esc, statusText: STATUS_TEXT, user: user, isAdmin: isAdmin, remote: remote, renderTabs: renderTabs,
+           // run code once the shared data is loaded, and again every time it refreshes
+           ready: function (fn) { PZ.ready(fn); PZ.onData(fn); } };
 })();

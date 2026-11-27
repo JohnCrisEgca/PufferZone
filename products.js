@@ -31,12 +31,15 @@
     var params = new URLSearchParams(window.location.search);
     if (["in", "low", "out"].indexOf(params.get("status")) !== -1) statusFilter.value = params.get("status");
   } else {
-    var promoEl = $("promo");
-    var promo = Orders.promoHtml();
-    if (promoEl && promo) { promoEl.innerHTML = promo; promoEl.hidden = false; }
     // Customers only care whether a flavour is available or sold out.
     statusFilter.innerHTML = '<option value="">All flavours</option>' +
       '<option value="avail">Available now</option><option value="out">Sold out</option>';
+  }
+
+  function showPromo() {
+    var promoEl = $("promo");
+    var promo = isAdmin ? "" : Orders.promoHtml();
+    if (promoEl && promo) { promoEl.innerHTML = promo; promoEl.hidden = false; }
   }
 
   function hue(text) {
@@ -252,22 +255,24 @@
       if (q > 0) picks.push({ product: p, qty: q });
     });
 
-    var order;
-    try {
-      order = Orders.place(user, picks, state.type, state.note);
-    } catch (err) {
+    var btn = $("oConfirm");
+    if (btn) btn.disabled = true;
+    Orders.place(user, picks, state.type, state.note).then(function (order) {
+      state.done = order;
+      renderOrderDone(order);
+      render();
+    }, function (err) {
       renderOrderForm(err.message);
       render();
-      return;
-    }
-    state.done = order;
-    renderOrderDone(order);
-    render();
+    });
   }
 
   function renderOrderDone(order) {
-    var url = chatUrl();
-    var channel = url
+    var url = App.remote ? "" : chatUrl();
+    var channel = App.remote
+      ? '<p class="notice good">Sent to the shop! The Manager will confirm your ' + Orders.typeText[order.type].toLowerCase() +
+        ' on the My Orders page.</p>'
+      : url
       ? '<p class="notice">Last step: tap <strong>Send to manager</strong> so the Manager receives your ' +
         Orders.typeText[order.type].toLowerCase() + ' request. Your order text is copied &mdash; paste it in the chat.</p>'
       : '<p class="notice">Demo mode: this order is saved on this device only. It has <strong>not</strong> been sent to the shop yet.</p>';
@@ -330,21 +335,21 @@
       return; // customers have no other controls
     }
 
-    try {
-      if (act === "inc") Store.adjustStock(id, 1);
-      else if (act === "dec") Store.adjustStock(id, -1);
-      else if (act === "edit") {
-        var p = Store.get(id);
-        if (p) openDialog(p);
-        return;
-      } else if (act === "del") {
-        var target = Store.get(id);
-        if (target && confirm('Delete "' + target.name + '"?')) Store.remove(id);
-        else return;
-        fillCategories();
-      }
-    } catch (err) { alert(err.message); return; }
-    render();
+    var job;
+    if (act === "inc") job = Store.adjustStock(id, 1);
+    else if (act === "dec") job = Store.adjustStock(id, -1);
+    else if (act === "edit") {
+      var p = Store.get(id);
+      if (p) openDialog(p);
+      return;
+    } else if (act === "del") {
+      var target = Store.get(id);
+      if (!(target && confirm('Delete "' + target.name + '"?'))) return;
+      job = Store.remove(id).then(fillCategories);
+    } else return;
+
+    btn.disabled = true;
+    job.then(render, function (err) { alert(err.message); render(); });
   });
 
   form.addEventListener("submit", function (e) {
@@ -366,14 +371,17 @@
       sku: $("fSku").value
     };
 
-    try {
-      if (editingId) Store.update(editingId, data);
-      else Store.add(data);
-    } catch (err) { showDialogError(err.message); return; }
-
-    closeModal(dialog);
-    fillCategories();
-    render();
+    var saveBtn = form.querySelector("button[type=submit]");
+    if (saveBtn) saveBtn.disabled = true;
+    (editingId ? Store.update(editingId, data) : Store.add(data)).then(function () {
+      if (saveBtn) saveBtn.disabled = false;
+      closeModal(dialog);
+      fillCategories();
+      render();
+    }, function (err) {
+      if (saveBtn) saveBtn.disabled = false;
+      showDialogError(err.message);
+    });
   });
 
   $("addBtn").addEventListener("click", function () { openDialog(null); });
@@ -382,6 +390,6 @@
   catFilter.addEventListener("change", render);
   statusFilter.addEventListener("change", render);
 
-  fillCategories();
-  render();
+  // shows the shared data once it has loaded, and again every time it refreshes
+  App.ready(function () { fillCategories(); showPromo(); render(); });
 })();

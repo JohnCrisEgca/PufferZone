@@ -4,6 +4,11 @@
  * Edit prices and stock on the Products page, or replace this file's
  * functions with calls to your real database later.
  *
+ * DATABASE MODE (PZ.remote, see db.js): products and stock live in Supabase, shared by
+ * everyone. Reads below use a copy loaded when the page opens (and refreshed every few
+ * seconds); every change is a Promise and is checked again by the database, which only
+ * lets the Manager change products and stock.
+ *
  * Every flavour is P300. Buying 2 DIFFERENT flavours is P500 (see orders-store.js).
  * NOTE: the stock of 10 for the available flavours is a placeholder - set the
  * real numbers on the Products page.
@@ -29,6 +34,37 @@ var Store = (function () {
     { name: "Black Wave - Blackcurrant",   photo: "black-wave",       stock: 10 },
     { name: "Very More - Mixed Berries",   photo: "very-more",        stock: 0 }
   ];
+
+  // Run a change and always hand back a Promise (errors become rejections).
+  function P(fn) {
+    try { return Promise.resolve(fn()); } catch (e) { return Promise.reject(e); }
+  }
+
+  var cache = []; // database mode: the loaded products
+
+  function fromRow(r) {
+    return { id: r.id, sku: r.sku || "", name: r.name, category: r.category || "Other", price: Number(r.price) || 0,
+             stock: Number(r.stock) || 0, reorder: Number(r.reorder) || 0, image: r.image || "" };
+  }
+
+  function put(row) {
+    var item = fromRow(row);
+    var found = false;
+    cache = cache.map(function (p) { if (p.id === item.id) { found = true; return item; } return p; });
+    if (!found) cache.push(item);
+    return item;
+  }
+
+  function sortCache() {
+    cache.sort(function (a, b) { return a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0; });
+  }
+
+  PZ.addLoader(function () {
+    if (!PZ.remote || !PZ.session()) return Promise.resolve();
+    return PZ.api.get("products", "select=*&order=sku.asc,created_at.asc").then(function (rows) {
+      cache = (rows || []).map(fromRow);
+    });
+  });
 
   function uid() {
     return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -75,6 +111,7 @@ var Store = (function () {
   }
 
   function all() {
+    if (PZ.remote) return cache.map(function (p) { return Object.assign({}, p); });
     try {
       var raw = localStorage.getItem(KEY);
       if (raw) return migrate(JSON.parse(raw));
@@ -99,7 +136,7 @@ var Store = (function () {
     };
   }
 
-  function add(p) {
+  function localAdd(p) {
     requireManager();
     var list = all();
     var item = clean(p);
@@ -110,7 +147,7 @@ var Store = (function () {
     return item;
   }
 
-  function update(id, patch) {
+  function localUpdate(id, patch) {
     requireManager();
     var list = all();
     for (var i = 0; i < list.length; i++) {
@@ -126,12 +163,12 @@ var Store = (function () {
     return null;
   }
 
-  function remove(id) {
+  function localRemove(id) {
     requireManager();
     save(all().filter(function (p) { return p.id !== id; }));
   }
 
-  function adjustStock(id, delta) {
+  function localAdjust(id, delta) {
     requireManager();
     var list = all();
     for (var i = 0; i < list.length; i++) {
@@ -144,12 +181,65 @@ var Store = (function () {
     return null;
   }
 
-  function reset() {
-    requireManager();
-    return save(seed());
+  function dbRow(item) {
+    return { sku: item.sku, name: item.name, category: item.category, price: item.price, stock: item.stock,
+             reorder: item.reorder, image: item.image };
   }
 
-  // "out" = SOLD OUT (none left), "low" = at or below the reorder level, otherwise "in"
+  // ---- changes (all return a Promise; only the Manager is allowed) ----
+
+  function add(p) {
+    if (!PZ.remote) return P(function () { return localAdd(p); });
+    return P(requireManager).then(function () {
+      var item = clean(p);
+      if (!item.sku) item.sku = "PZ-" + ("000" + (cache.length + 1)).slice(-3);
+      return PZ.api.insert("products", dbRow(item));
+    }).then(function (rows) { var r = put(rows[0]); sortCache(); return r; });
+  }
+
+  function update(id, patch) {
+    if (!PZ.remote) return P(function () { return localUpdate(id, patch); });
+    return P(requireManager).then(function () {
+      var cur = get(id);
+      if (!cur) throw new Error("Product not found.");
+      var merged = clean(Object.assign({}, cur, patch));
+      if (!merged.sku) merged.sku = cur.sku;
+      return PZ.api.patch("products", "id=eq." + encodeURIComponent(id), dbRow(merged));
+    }).then(function (rows) {
+      if (!rows || !rows[0]) throw new Error("Could not save. Only the Manager can change products.");
+      return put(rows[0]);
+    });
+  }
+
+  function remove(id) {
+    if (!PZ.remote) return P(function () { return localRemove(id); });
+    return P(requireManager).then(function () {
+      return PZ.api.remove("products", "id=eq." + encodeURIComponent(id));
+    }).then(function () { cache = cache.filter(function (p) { return p.id !== id; }); });
+  }
+
+  function adjustStock(id, delta) {
+    if (!PZ.remote) return P(function () { return localAdjust(id, delta); });
+    return P(requireManager).then(function () {
+      return PZ.api.rpc("adjust_stock", { p_id: id, p_delta: Math.trunc(delta) });
+    }).then(function (row) { return put(row); });
+  }
+
+  // Replace everything with the starting list (demo mode only).
+  function reset() {
+    if (PZ.remote) return Promise.reject(new Error("Resetting is not available when connected to the shop database."));
+    return P(function () { requireManager(); return save(seed()); });
+  }
+
+  // Used by orders-store after the database confirmed an order (stock changed there).
+  function reload() {
+    if (!PZ.remote) return Promise.resolve();
+    return PZ.api.get("products", "select=*&order=sku.asc,created_at.asc").then(function (rows) {
+      cache = (rows || []).map(fromRow);
+    });
+  }
+
+    // "out" = SOLD OUT (none left), "low" = at or below the reorder level, otherwise "in"
   function status(p) {
     if (p.stock <= 0) return "out";
     if (p.stock <= p.reorder) return "low";
@@ -166,6 +256,7 @@ var Store = (function () {
     remove: remove,
     adjustStock: adjustStock,
     reset: reset,
+    reload: reload,
     status: status,
     money: function (n) { return money.format(n); }
   };

@@ -15,6 +15,12 @@
     catch (e) { return new Date(ms).toLocaleString(); }
   }
 
+  if (App.remote) {
+    $("salesNotice").innerHTML = "Live from the shop database: every customer account, order and payment from <strong>all devices</strong>.";
+    $("salesNotice").classList.add("good");
+  }
+
+  function render() {
   var r = Orders.report();
   var users = Auth.listUsers();
 
@@ -57,4 +63,8 @@
   }).join("") : EMPTY + "No users yet.</li>";
 
   $("salesMain").hidden = false;
+  }
+
+  // shows the shared data once it has loaded, and again every time it refreshes
+  App.ready(render);
 })();

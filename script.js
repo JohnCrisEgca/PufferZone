@@ -53,6 +53,12 @@
     if (btn) btn.disabled = busy;
   }
 
+  // In database mode people log in with their email (the username is only a display name).
+  if (typeof PZ !== "undefined" && PZ.remote) {
+    var idBox = document.getElementById("username");
+    if (idBox) { idBox.placeholder = "Email"; idBox.type = "email"; idBox.autocomplete = "email"; }
+  }
+
   // ----- Login form -----
   var loginForm = document.getElementById("loginForm");
   if (loginForm) {
@@ -65,7 +71,7 @@
       var remember = document.getElementById("remember").checked;
 
       if (!username || !password) {
-        showError("Please enter your username/email and password.");
+        showError(PZ.remote ? "Please enter your email and password." : "Please enter your username/email and password.");
         return;
       }
 
@@ -101,6 +107,10 @@
         showError("Username must be at least 3 characters.");
         return;
       }
+      if (PZ.remote && !/^[A-Za-z0-9_.-]{3,30}$/.test(username)) {
+        showError("Username can only use letters, numbers, dots, dashes and underscores (3-30 characters).");
+        return;
+      }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         showError("Please enter a valid email address.");
         return;
@@ -120,9 +130,12 @@
 
       setBusy(registerForm, true);
       Auth.register({ username: username, email: email, password: password })
-        .then(function () {
-          showSuccess("Account created! Taking you to the login page...");
-          setTimeout(function () { window.location.href = "index.html"; }, 1200);
+        .then(function (r) {
+          var confirmFirst = r && r.needsConfirm;
+          showSuccess(confirmFirst
+            ? "Account created! Please check your email to confirm it, then log in."
+            : "Account created! Taking you to the login page...");
+          setTimeout(function () { window.location.href = "index.html"; }, confirmFirst ? 4000 : 1200);
         })
         .catch(function (err) {
           setBusy(registerForm, false);

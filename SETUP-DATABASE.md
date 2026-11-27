@@ -1,0 +1,55 @@
+# Connect the shop database (Supabase) – step by step
+
+Until you do this, the website works in **demo mode** (everything is saved only in each person's own browser).
+After this, **everything is shared**: customers' accounts, products, stock and orders live in one database,
+and **only your Manager account** can see all users, all orders, who bought, and your total earnings – on any phone or computer.
+
+It is free to start (Supabase free plan). It takes about 10 minutes.
+
+## 1. Create the project
+1. Go to <https://supabase.com> → **Start your project** → sign up (GitHub or email).
+2. **New project** → name it `smokezone`, choose a region close to you (Southeast Asia / Singapore), set a **database password** and save it somewhere safe → **Create new project**. Wait until it finishes.
+
+## 2. Let customers log in right away
+**Authentication → Sign In / Providers → Email** → turn **OFF** "Confirm email" → Save.
+(If you leave it ON, every customer must click a link in their email before they can log in.)
+
+## 3. Create the tables and rules
+1. **SQL Editor → New query**.
+2. Open `supabase/schema.sql` in this repo, copy **everything**, paste it → **Run**. You should see "Success".
+   It is safe to run it again later.
+
+## 4. Connect the website
+1. **Project Settings → API** (or **API Keys**). Copy:
+   - **Project URL** (looks like `https://abcdxyz.supabase.co`)
+   - the **anon public** key (a long text starting with `eyJ...`) – or the **Publishable** key.
+2. In `config.js`, fill in:
+   ```js
+   supabaseUrl: "https://abcdxyz.supabase.co",
+   supabaseKey: "eyJ...your anon / publishable key...",
+   ```
+3. Save, commit and push (GitHub Pages updates in about a minute).
+
+> The anon / publishable key is meant to be public. **Never** put the `service_role` or "secret" key in the website.
+
+## 5. Make YOUR account the Manager (do this once)
+1. Open the website and **register** with your own email.
+2. Back in Supabase **SQL Editor**, run (use your email):
+   ```sql
+   update public.profiles set role = 'admin' where lower(email) = lower('your-email@example.com');
+   ```
+3. Log out and log in on the website. You now see **Dashboard · Products · Orders · Sales** and the **Manager** badge.
+
+Everyone else who registers is a **customer** and cannot become Manager from the website.
+
+## 6. Quick check
+- Register a test customer on another phone, place an order → it appears in **Orders** on your phone.
+- **Sales** shows all users, who bought and how much, and **Total earned**.
+
+## Good to know
+- Customers log in with their **email** (the username is just the name shown).
+- Old demo accounts/orders saved in browsers are **not** moved to the database; customers register again.
+- Set the real stock on the **Products** page (the starting 10 is a placeholder).
+- Earnings count a confirmed **Buy**, or a confirmed **Reserve** after you tap **Mark as bought**.
+- Supabase free projects pause after about a week with no activity; open the dashboard and click **Restore** if that happens.
+- To go back to demo mode, empty `supabaseUrl` and `supabaseKey` in `config.js`.
