@@ -166,6 +166,56 @@ var Orders = (function () {
     return o;
   }
 
+  // Manager: a confirmed reservation was picked up and paid. Only then does it count as earnings.
+  function markBought(id) {
+    if (typeof Auth === "undefined" || !Auth.isAdmin()) throw new Error("Only the Manager can do this.");
+    var list = all();
+    var o = find(list, id);
+    if (!o) throw new Error("Order not found.");
+    if (o.type !== "reserve" || o.status !== "confirmed") throw new Error("Only a confirmed reservation can be marked as bought.");
+    if (o.paidAt) throw new Error("Already marked as bought.");
+    o.paidAt = Date.now();
+    save(list);
+    return o;
+  }
+
+  // Money counts as earned when: a confirmed BUY order, or a confirmed RESERVE the Manager marked as bought.
+  function isEarned(o) {
+    return o.status === "confirmed" && (o.type === "buy" || !!o.paidAt);
+  }
+
+  // Manager only: totals for the Sales page.
+  function report() {
+    if (typeof Auth === "undefined" || !Auth.isAdmin()) throw new Error("Only the Manager can see sales.");
+    var orders = all();
+    var r = { earned: 0, soldOrders: 0, soldPieces: 0, reservedUnpaid: 0, reservedCount: 0,
+              pendingTotal: 0, pendingCount: 0, byFlavour: [], customers: [], sales: [] };
+    var fl = {}, cu = {};
+
+    orders.forEach(function (o) {
+      if (o.status === "pending") { r.pendingTotal += o.total; r.pendingCount++; }
+      if (o.status === "confirmed" && o.type === "reserve" && !o.paidAt) { r.reservedUnpaid += o.total; r.reservedCount++; }
+      if (!isEarned(o)) return;
+
+      r.earned += o.total;
+      r.soldOrders++;
+      r.soldPieces += o.pieces;
+      r.sales.push(o);
+      o.items.forEach(function (it) {
+        var f = fl[it.name] || (fl[it.name] = { name: it.name, pieces: 0 });
+        f.pieces += it.qty;
+      });
+      var c = cu[o.username] || (cu[o.username] = { username: o.username, email: o.email, orders: 0, pieces: 0, spent: 0, lastAt: 0 });
+      c.orders++; c.pieces += o.pieces; c.spent += o.total;
+      c.lastAt = Math.max(c.lastAt, o.paidAt || o.decidedAt || o.createdAt);
+    });
+
+    r.byFlavour = Object.keys(fl).map(function (k) { return fl[k]; }).sort(function (a, b) { return b.pieces - a.pieces; });
+    r.customers = Object.keys(cu).map(function (k) { return cu[k]; }).sort(function (a, b) { return b.spent - a.spent; });
+    r.sales.sort(function (a, b) { return (b.paidAt || b.decidedAt || b.createdAt) - (a.paidAt || a.decidedAt || a.createdAt); });
+    return r;
+  }
+
   var TYPE_TEXT = { buy: "Buy", reserve: "Reserve" };
   var STATUS_TEXT = { pending: "Pending", confirmed: "Confirmed", cancelled: "Cancelled" };
 
@@ -204,6 +254,8 @@ var Orders = (function () {
     place: place,
     confirm: confirm,
     cancel: cancel,
+    markBought: markBought,
+    report: report,
     itemsText: itemsText,
     summary: summary,
     promoHtml: promoHtml,

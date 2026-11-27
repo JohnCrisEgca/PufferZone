@@ -10,7 +10,10 @@ A responsive website for SmokeZone Puffers with a dark neon theme that matches t
 | `register.html` | Create an account (every new account is a **customer**) | same |
 | `dashboard.html` | **Coming Soon!** poster, orders waiting, needs restocking, stock by category | **Coming Soon!** poster, available flavours, my recent orders |
 | `products.html` | **Products & Stock**: search/filter, add, edit, delete, adjust stock with + / − | **Shop**: each available flavour has **Buy** and **Reserve**; sold-out flavours show SOLD OUT |
-| `orders.html` | **Orders**: all orders; **Confirm** (takes the quantity out of stock) or Cancel | **My Orders**: own orders; can cancel a pending one |
+| `orders.html` | **Orders**: all orders; **Confirm** (takes the quantity out of stock) or Cancel; **Mark as bought** on a confirmed reservation once paid | **My Orders**: own orders; can cancel a pending one |
+| `sales.html` | **Sales & Customers** (Manager only): total earned, who bought and how much, sold per flavour, sales history, users list | not available (sent back to the Dashboard) |
+
+**Earnings** count a confirmed **Buy** order, or a confirmed **Reserve** order after the Manager taps **Mark as bought**. Pending, cancelled and unpaid reservations are not counted (unpaid reservations are shown separately). The Sales page never shows passwords.
 
 Customers can never change products or stock. A Buy or Reserve is only a request; stock only goes down when the Manager confirms it.
 
@@ -39,7 +42,7 @@ The passcode is stored in `config.js` only as a salted hash, never as plain text
 - `store.js` – product and stock data (manager-only changes)
 - `orders-store.js` – buy/reserve orders
 - `script.js` – login and register forms
-- `app.js`, `dashboard.js`, `products.js`, `orders.js` – signed-in pages
+- `app.js`, `dashboard.js`, `products.js`, `orders.js`, `sales.js` – signed-in pages
 - `assets/logo.jpg`, `assets/products/` (flavour photos), `assets/coming-soon.jpg` (Coming Soon! poster)
 
 ## Usage
@@ -52,9 +55,9 @@ To let customers send their order to you, set `managerChatUrl` in `config.js` to
 
 Right now accounts, roles, sessions, products and orders are saved **in each visitor's own browser** (localStorage). That means:
 
-- An account created on one device does not exist on another device.
+- An account created on one device does not exist on another device, so the Sales page only lists the users and orders saved on the Manager's own device.
 - **Stock and price changes made by the Manager are not seen by customers**, and **orders placed on a customer's phone are not seen on the Manager's phone**, because nothing is shared between devices.
-- The Manager role is only a screen-level switch on that device, so it is **not real security**: anyone can edit their own browser's storage.
+- The Manager role is only a screen-level switch on that device, so it is **not real security** (this also applies to the Sales page: it is hidden from customers on screen, but not truly secret until a real backend is used): anyone can edit their own browser's storage.
 - The 10 flavours on first load are the starting list: Black Wave, Taro Ice Cream and Bacteria Monster are available, and the other 7 show **SOLD OUT**. The stock of 10 for the available flavours is a **placeholder**; set the real numbers on the Products page.
 
 Before using Buy/Reserve with real customers and real stock, connect the site to a shared database with server-side roles, such as Supabase or Firebase (or your own server). Replace `auth.js`, `store.js` and `orders-store.js`; their function names (`login`, `register`, `all`, `add`, `update`, `place`, `confirm`, ...) are the only places the pages talk to the data.

@@ -52,6 +52,8 @@
       if (pending && isAdmin) {
         actions = '<button class="btn-small good" type="button" data-act="confirm">Confirm</button>' +
                   '<button class="btn-small danger" type="button" data-act="cancel">Cancel</button>';
+      } else if (isAdmin && o.type === "reserve" && o.status === "confirmed" && !o.paidAt) {
+        actions = '<button class="btn-small good" type="button" data-act="bought">Mark as bought</button>';
       } else if (pending) {
         actions = (chatUrl() ? '<button class="btn-small good" type="button" data-act="send">Send to manager</button>' : "") +
                   '<button class="btn-small danger" type="button" data-act="cancel">Cancel order</button>';
@@ -66,6 +68,7 @@
         '<div class="o-bottom">' +
           '<span class="badge type-' + o.type + '">' + Orders.typeText[o.type] + "</span>" +
           '<span class="badge ' + o.status + '">' + Orders.statusText[o.status] + "</span>" +
+          (o.paidAt ? '<span class="badge in">Paid</span>' : "") +
           '<span class="grow"></span>' + actions +
         "</div></li>";
     }).join("");
@@ -82,6 +85,9 @@
     try {
       if (act === "confirm") {
         Orders.confirm(id);
+      } else if (act === "bought") {
+        if (!confirm("Customer picked up and paid for this reservation?")) return;
+        Orders.markBought(id);
       } else if (act === "cancel") {
         if (!confirm("Cancel this order?")) return;
         Orders.cancel(id, user);

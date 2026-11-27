@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0a14" />
+  <title>Sales | SmokeZone Puffers</title>
+  <link rel="icon" href="assets/logo.jpg" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="dashboard.css" />
+  <script src="config.js"></script>
+  <script src="auth.js"></script>
+  <script>if (Auth.requireLogin() && !Auth.isAdmin()) window.location.replace("dashboard.html");</script>
+</head>
+<body class="app-body">
+  <header class="topbar">
+    <a class="brand" href="dashboard.html">
+      <img src="assets/logo.jpg" alt="" />
+      <span>SmokeZone Puffers</span>
+    </a>
+    <div class="top-actions">
+      <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle light / dark theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+          <g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8" /></g>
+        </svg>
+      </button>
+      <button class="icon-btn" id="logoutBtn" type="button" aria-label="Log out">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="Main"></nav>
+
+  <main class="app" id="salesMain" hidden>
+    <section class="hello">
+      <h1>Sales &amp; Customers</h1>
+      <p>Only the Manager can see this page.</p>
+    </section>
+
+    <p class="notice" style="margin-top:14px">Demo mode: this only counts accounts and orders saved <strong>on this device</strong>. Customers on other phones will appear here once the site is connected to a shared database.</p>
+
+    <div class="stats">
+      <div class="stat good wide"><div class="label">Total earned</div><div class="value" id="sEarned">&#8369;0.00</div></div>
+      <div class="stat"><div class="label">Pieces sold</div><div class="value" id="sPieces">0</div></div>
+      <div class="stat"><div class="label">Paid orders</div><div class="value" id="sOrders">0</div></div>
+      <div class="stat low"><div class="label">Reserved, not yet paid</div><div class="value" id="sReserved">&#8369;0.00</div></div>
+      <div class="stat"><div class="label">Pending requests</div><div class="value" id="sPending">&#8369;0.00</div></div>
+    </div>
+    <p class="count" style="margin-top:10px">Earned = confirmed Buy orders + reservations you marked as bought (Orders page).</p>
+
+    <section class="panel">
+      <h2>Who bought</h2>
+      <ul class="list" id="buyerList"></ul>
+    </section>
+
+    <section class="panel">
+      <h2>Sold per flavour</h2>
+      <div id="flavourBars"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Sales history</h2>
+      <ul class="list" id="salesList"></ul>
+    </section>
+
+    <section class="panel">
+      <h2>Users <span class="count" id="userCount"></span></h2>
+      <ul class="list" id="userList"></ul>
+    </section>
+  </main>
+
+  <script src="store.js"></script>
+  <script src="orders-store.js"></script>
+  <script src="app.js"></script>
+  <script src="sales.js"></script>
+</body>
+</html>

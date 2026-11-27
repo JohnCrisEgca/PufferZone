@@ -181,6 +181,14 @@ var Auth = (function () {
     if (current()) setRole("customer");
   }
 
+  // Manager only: the accounts saved on this device. Passwords (salt/hash) are never returned.
+  function listUsers() {
+    if (!isAdmin()) throw new Error("Only the Manager can see the users list.");
+    return users().map(function (u) {
+      return { username: u.username, email: u.email, role: u.role === "admin" ? "admin" : "customer", createdAt: u.createdAt || 0 };
+    }).sort(function (a, b) { return b.createdAt - a.createdAt; });
+  }
+
   function logout() {
     try {
       localStorage.removeItem(SESSION_KEY);
@@ -203,6 +211,7 @@ var Auth = (function () {
     login: login,
     current: current,
     isAdmin: isAdmin,
+    listUsers: listUsers,
     unlockManager: unlockManager,
     lockManager: lockManager,
     logout: logout,

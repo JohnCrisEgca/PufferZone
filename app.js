@@ -41,8 +41,9 @@ var App = (function () {
     var page = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
     var pending = isAdmin && typeof Orders !== "undefined" ? Orders.pendingCount() : 0;
     var tabs = isAdmin
-      ? [["dashboard.html", "Dashboard"], ["products.html", "Products & Stock"],
-         ["orders.html", "Orders" + (pending ? ' <span class="tab-count">' + pending + "</span>" : "")]]
+      ? [["dashboard.html", "Dashboard"], ["products.html", "Products"],
+         ["orders.html", "Orders" + (pending ? ' <span class="tab-count">' + pending + "</span>" : "")],
+         ["sales.html", "Sales"]]
       : [["dashboard.html", "Dashboard"], ["products.html", "Shop"], ["orders.html", "My Orders"]];
 
     tabsEl.innerHTML = tabs.map(function (t) {
