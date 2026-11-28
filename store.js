@@ -240,6 +240,8 @@ var Store = (function () {
     if (!PZ.remote || !PZ.session()) return Promise.resolve();
     return PZ.api.get("shop_info", "select=value&key=eq.payment_instructions").then(function (rows) {
       payCache = rows && rows[0] ? String(rows[0].value || "") : "";
+    }, function () {
+      payCache = ""; // optional feature: the shop keeps working even if "update 2" has not been run yet
     });
   });
 
