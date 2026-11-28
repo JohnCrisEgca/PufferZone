@@ -292,6 +292,8 @@
       '<div class="modal-actions stack">' +
         (url ? '<button class="btn-primary" type="button" id="sendBtn">Send to manager</button>' : "") +
         '<a class="btn-small" href="orders.html" style="text-align:center;line-height:46px;text-decoration:none">View my orders</a>' +
+        (App.remote && chatUrl() ? '<a class="btn-small" id="chatLink" href="' + App.esc(chatUrl()) +
+          '" target="_blank" rel="noopener" style="text-align:center;line-height:46px;text-decoration:none">Message the shop on Messenger</a>' : "") +
         '<button class="btn-small" type="button" id="doneBtn">Close</button>' +
       "</div>";
   }

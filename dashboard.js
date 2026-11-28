@@ -103,6 +103,10 @@
     } else {
       html += '<button class="link-btn" id="managerLink" type="button">Manager? Unlock Manager access</button>';
     }
+    var chat = (window.PZ_CONFIG && PZ_CONFIG.managerChatUrl) || "";
+    if (chat && !isAdmin) {
+      html += '<a class="link-btn" id="chatLink" href="' + App.esc(chat) + '" target="_blank" rel="noopener">Message the shop on Messenger</a><br />';
+    }
     $("footerNote").innerHTML = html;
 
     var lock = $("lockLink");
