@@ -48,6 +48,17 @@ Everyone else who registers is a **customer** and cannot become Manager from the
 - Register a test customer on another phone, place an order → it appears in **Orders** on your phone.
 - **Sales** shows all users, who bought and how much, and **Total earned**.
 
+## 7. Forgot-password emails (one-time settings)
+In Supabase go to **Authentication → URL Configuration** and set:
+- **Site URL:** `https://johncrisegca.github.io/PufferZone/`
+- **Redirect URLs:** add `https://johncrisegca.github.io/PufferZone/reset.html`
+
+Without this, the link in the reset email will not bring customers back to the site.
+Note: Supabase's built-in email sender is limited to a few emails per hour. That is fine for a small shop; for more, a custom SMTP sender (for example a free-tier mail service) can be added later under **Authentication → SMTP**.
+
+## 8. Legal pages
+`terms.html`, `privacy.html` and `about.html` are a **generic template** written for a small shop in the Philippines. Please read them, adjust them to how you really operate (delivery areas, return rules), and have a professional review them if you can.
+
 ## Good to know
 - Customers log in with their **email** (the username is just the name shown).
 - Old demo accounts/orders saved in browsers are **not** moved to the database; customers register again.
@@ -55,3 +66,4 @@ Everyone else who registers is a **customer** and cannot become Manager from the
 - Earnings count a confirmed **Buy**, or a confirmed **Reserve** after you tap **Mark as bought**.
 - Supabase free projects pause after about a week with no activity; open the dashboard and click **Restore** if that happens.
 - To go back to demo mode, empty `supabaseUrl` and `supabaseKey` in `config.js`.
+- Passwords need at least 8 characters with a letter and a number. Customers confirm they are 18+ when they first open the site (saved per device).

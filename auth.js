@@ -232,6 +232,8 @@ var Auth = (function () {
     if (!/^[A-Za-z0-9_.-]{3,30}$/.test(username)) {
       return Promise.reject(new Error("Username must be 3-30 letters, numbers, dots, dashes or underscores."));
     }
+    var weak = passwordProblem(data.password);
+    if (weak) return Promise.reject(new Error(weak));
     return PZ.api.rpcPublic("username_available", { p_username: username }).then(function (free) {
       if (free === false) throw new Error("That username is already taken.");
       return PZ.auth.signUp(email, data.password, username);
@@ -281,6 +283,40 @@ var Auth = (function () {
     });
   });
 
+  // ---- Forgot / reset password (database mode only: it needs email) ----
+  function resetUrl() {
+    return window.location.href.replace(/[^\/]*([?#].*)?$/, "") + "reset.html";
+  }
+
+  function requestReset(email) {
+    email = (email || "").trim();
+    if (!PZ.remote) return Promise.reject(new Error("Password reset works once the shop database is connected."));
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Promise.reject(new Error("Please enter a valid email address."));
+    return PZ.auth.recover(email, resetUrl()).catch(function (err) {
+      throw friendly(err);
+    });
+  }
+
+  function passwordProblem(pw) {
+    pw = String(pw || "");
+    if (pw.length < 8) return "Password must be at least 8 characters.";
+    if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return "Password needs at least one letter and one number.";
+    return "";
+  }
+
+  function resetPassword(token, password) {
+    var bad = passwordProblem(password);
+    if (bad) return Promise.reject(new Error(bad));
+    if (!PZ.remote) return Promise.reject(new Error("Password reset works once the shop database is connected."));
+    return PZ.auth.updatePassword(token, password).then(function () {
+      PZ.clearSession();
+    }, function (err) {
+      if (/same.*password|different from the old/i.test(err.message)) throw new Error("Please choose a password you have not used before.");
+      if (/expired|invalid|jwt/i.test(err.message)) throw new Error("This reset link has expired. Please ask for a new one.");
+      throw friendly(err);
+    });
+  }
+
   // Call at the top of pages that need a signed-in user.
   function requireLogin() {
     var user = current();
@@ -297,6 +333,9 @@ var Auth = (function () {
     current: current,
     isAdmin: isAdmin,
     listUsers: listUsers,
+    requestReset: requestReset,
+    resetPassword: resetPassword,
+    passwordProblem: passwordProblem,
     unlockManager: unlockManager,
     lockManager: lockManager,
     logout: logout,

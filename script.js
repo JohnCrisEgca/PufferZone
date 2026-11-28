@@ -1,6 +1,12 @@
 (function () {
   var root = document.documentElement;
 
+  // A password-reset email may land here: pass the secret link on to the reset page.
+  if (/type=recovery/.test(window.location.hash)) {
+    window.location.replace("reset.html" + window.location.hash);
+    return;
+  }
+
   // Already signed in? Go straight to the dashboard.
   if (typeof Auth !== "undefined" && Auth.current()) {
     window.location.replace("dashboard.html");
@@ -115,8 +121,9 @@
         showError("Please enter a valid email address.");
         return;
       }
-      if (password.length < 8) {
-        showError("Password must be at least 8 characters.");
+      var weak = Auth.passwordProblem(password);
+      if (weak) {
+        showError(weak);
         return;
       }
       if (password !== confirm) {

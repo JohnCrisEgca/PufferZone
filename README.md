@@ -23,6 +23,12 @@ Customers can never change products or stock. A Buy or Reserve is only a request
 - **Order notifications**: when the Manager confirms or cancels an order (or marks a reservation as paid), the customer sees a banner on any page and a number on the **My Orders** tab. It disappears once they open My Orders. (In-app only; no email or SMS is sent.)
 - **Flavour photos**: when adding or editing a product, the Manager taps **Choose photo**. The photo is resized in the browser and saved in Supabase Storage (database mode) or in the browser (demo mode). Only the Manager can upload.
 
+## Account safety, legal pages and 18+ gate
+- **Forgot password:** `forgot.html` sends a reset email, `reset.html` sets the new password (see SETUP-DATABASE.md step 7).
+- **18+ gate** (`agegate.js`) on the login and register pages, once per device.
+- **About & FAQ, Terms, Privacy** pages (`about.html`, `terms.html`, `privacy.html`) and a friendly `404.html`. These are generic templates - review them before relying on them.
+- Installable on phones (`manifest.webmanifest`) and share previews (Open Graph tags).
+
 ## Prices
 
 - Every flavour is **₱300**.

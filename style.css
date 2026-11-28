@@ -289,3 +289,26 @@ h1 {
 .page.compact h1 { font-size: 2rem; }
 .page.compact .subtitle { margin-bottom: 22px; }
 .page.compact { justify-content: flex-start; }
+
+/* ---------- 18+ notice ---------- */
+.age-gate { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px;
+  background: rgba(8, 6, 20, 0.88); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.age-card { width: 100%; max-width: 380px; text-align: center; padding: 26px 22px; border-radius: 24px;
+  background: var(--bg-2); border: 1px solid var(--border); box-shadow: 0 20px 60px var(--shadow); color: var(--text); }
+.age-card img { border-radius: 22px; margin-bottom: 12px; }
+.age-card h2 { font-size: 1.45rem; margin-bottom: 8px; }
+.age-card p { color: var(--muted); line-height: 1.5; margin-bottom: 18px; }
+.age-actions { display: grid; gap: 10px; }
+.age-actions button { height: 50px; border-radius: 16px; border: 1px solid var(--border); font: inherit; font-weight: 800;
+  font-size: 1rem; cursor: pointer; color: var(--text); background: var(--surface); }
+.age-actions .age-yes { border: 0; color: #fff; background: linear-gradient(135deg, var(--pink), var(--violet)); }
+
+.legal-links { margin-top: 22px; text-align: center; font-size: 0.88rem; }
+.legal-links a { color: var(--link); text-decoration: none; }
+.legal-links a:hover { text-decoration: underline; }
+.agree a { color: var(--link); font-weight: 700; }
+.back-link { display: block; margin-top: 18px; text-align: center; color: var(--link); font-weight: 700; text-decoration: none; }
+.hint { margin: -4px 4px 4px; font-size: 0.85rem; color: var(--muted); text-align: center; line-height: 1.45; }
+
+/* the hidden attribute must always win over component display rules */
+[hidden] { display: none !important; }

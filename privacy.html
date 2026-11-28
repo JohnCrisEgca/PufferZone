@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0a14" />
+  <title>Privacy Policy | SmokeZone Puffers</title>
+  <meta name="description" content="Privacy Policy for SmokeZone Puffers: what personal data we collect, why, and your rights." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Privacy Policy | SmokeZone Puffers" />
+  <meta property="og:description" content="Privacy Policy for SmokeZone Puffers: what personal data we collect, why, and your rights." />
+  <meta property="og:image" content="https://johncrisegca.github.io/PufferZone/assets/logo.jpg" />
+  <link rel="icon" href="assets/logo.jpg" />
+  <link rel="apple-touch-icon" href="assets/logo.jpg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="pages.css" />
+  <script>try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+</head>
+<body>
+  <div class="bg-shape shape-tl" aria-hidden="true"></div>
+  <div class="bg-shape shape-br" aria-hidden="true"></div>
+  <main class="doc">
+    <div class="doc-top">
+      <img src="assets/logo.jpg" alt="" />
+      <a class="brand" href="index.html">SmokeZone Puffers</a>
+      <span class="spacer"></span>
+      <a class="home" href="index.html">Home</a>
+    </div>
+    <article class="doc-card">
+      <h1>Privacy Policy</h1>
+      <p class="updated">Last updated: November 2026</p>
+
+      <p>SmokeZone Puffers ("we") respects your privacy. This page explains what personal information we collect, why, and your rights under the Philippine <strong>Data Privacy Act of 2012 (RA 10173)</strong>.</p>
+
+      <h2>1. What we collect</h2>
+      <ul>
+        <li><strong>Account:</strong> your username, email address and password. Passwords are stored in a protected (hashed) form and cannot be read by the shop.</li>
+        <li><strong>Orders:</strong> what you ordered, prices, order status, and any note you add.</li>
+        <li><strong>Delivery or pick-up details:</strong> your mobile number and, for delivery, your address.</li>
+        <li><strong>Proof of payment:</strong> a screenshot you choose to upload.</li>
+        <li><strong>On your device:</strong> your login session, theme choice and that you confirmed you are 18+. This is saved in your browser so the site works.</li>
+      </ul>
+
+      <h2>2. Why we collect it</h2>
+      <ul>
+        <li>to create your account and let you log in;</li>
+        <li>to process, confirm, prepare, deliver or hand over your orders and confirm payments;</li>
+        <li>to contact you about your order;</li>
+        <li>to keep sales records and prevent fraud or sales to minors.</li>
+      </ul>
+
+      <h2>3. Who can see it</h2>
+      <ul>
+        <li>Only the shop owner/manager (and staff they authorise) can see all customers and orders. Other customers cannot see your information.</li>
+        <li>We do not sell your information or use it for advertising by others.</li>
+        <li>Our website data is stored with our hosting and database provider (Supabase), who keep it on our behalf under their own security measures. The website itself is hosted on GitHub Pages.</li>
+        <li>We may share information if the law or a government authority requires it.</li>
+      </ul>
+
+      <h2>4. How long we keep it</h2>
+      <p>We keep account and order records for as long as needed to run the shop and keep sales records, then delete or anonymise them when no longer needed.</p>
+
+      <h2>5. Your rights</h2>
+      <p>You may ask us to show you the information we hold about you, correct it, or delete your account and data (unless we must keep some records by law). You may also object to how we use it or raise a complaint with the National Privacy Commission.</p>
+      <p>To make a request, contact us on <a data-contact hidden href="#">Messenger</a><span data-no-contact>the shop's official page</span> and tell us the email of your account.</p>
+
+      <h2>6. Security</h2>
+      <p>We use access rules so that customers can only see their own information, and the shop's management pages are restricted to the Manager. No website can promise perfect security, so please use a strong password and do not share it.</p>
+
+      <h2>7. Children</h2>
+      <p>This website is for adults aged 18 and above. We do not knowingly collect information from minors; if we learn that we have, we will delete it.</p>
+
+      <h2>8. Changes</h2>
+      <p>We may update this policy. The date at the top shows the latest version.</p>
+
+    </article>
+    <p class="doc-foot"><a href="about.html">About &amp; FAQ</a> &bull; <a href="terms.html">Terms</a> &bull; <a href="privacy.html">Privacy</a><br />&copy; 2026 SmokeZone Puffers &bull; For adults of legal age only</p>
+  </main>
+  <script src="config.js"></script>
+  <script>
+    (function () {
+      var url = (window.PZ_CONFIG && PZ_CONFIG.managerChatUrl) || "";
+      Array.prototype.forEach.call(document.querySelectorAll("[data-contact]"), function (el) {
+        if (url) { el.href = url; el.hidden = false; } else { el.hidden = true; }
+      });
+      Array.prototype.forEach.call(document.querySelectorAll("[data-no-contact]"), function (el) { el.hidden = !!url; });
+    })();
+  </script>
+</body>
+</html>

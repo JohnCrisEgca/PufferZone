@@ -131,6 +131,19 @@ var App = (function () {
     actions.insertBefore(badge, actions.firstChild);
   }
 
+  // Links to the information pages at the bottom of every signed-in page
+  (function () {
+    var main = document.querySelector("main");
+    if (!main || document.getElementById("legalLinks")) return;
+    var p = document.createElement("p");
+    p.id = "legalLinks";
+    p.className = "demo-note";
+    p.innerHTML = '<a href="about.html">About &amp; FAQ</a> &bull; <a href="terms.html">Terms</a> &bull; <a href="privacy.html">Privacy</a>' +
+      (window.PZ_CONFIG && PZ_CONFIG.managerChatUrl
+        ? ' &bull; <a href="' + esc(PZ_CONFIG.managerChatUrl) + '" target="_blank" rel="noopener">Contact us</a>' : "");
+    main.appendChild(p);
+  })();
+
   // "How to pay" box (text written by the Manager). Empty string when nothing is set.
   function payHtml() {
     var text = typeof Store !== "undefined" ? Store.payInfo() : "";

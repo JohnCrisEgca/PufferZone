@@ -202,6 +202,14 @@ var PZ = (function () {
       var token = session.access_token;
       return http("/auth/v1/logout?scope=local", { method: "POST" }, token).catch(function () {});
     },
+    // Sends the "reset your password" email (the answer is the same whether or not the email exists).
+    recover: function (email, redirectTo) {
+      return http("/auth/v1/recover?redirect_to=" + encodeURIComponent(redirectTo || ""), { method: "POST", body: { email: email } });
+    },
+    // Sets a new password using the temporary token from the reset email.
+    updatePassword: function (token, password) {
+      return http("/auth/v1/user", { method: "PUT", body: { password: password } }, token);
+    },
     profile: function (uid, token) {
       return http("/rest/v1/profiles?select=username,email,role&id=eq." + encodeURIComponent(uid), {}, token)
         .then(function (rows) { return rows && rows[0] ? rows[0] : null; });
