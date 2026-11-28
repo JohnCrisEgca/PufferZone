@@ -29,7 +29,9 @@
 
   // ----- Manager view -----
   function renderAdmin() {
-    ["pendingPanel", "restockPanel", "categoryPanel"].forEach(function (id) { show(id, true); });
+    ["pendingPanel", "restockPanel", "categoryPanel", "payPanel"].forEach(function (id) { show(id, true); });
+    var pt = $("payText");
+    if (!payDirty && document.activeElement !== pt) pt.value = Store.payInfo();
     var items = Store.all();
 
     // Orders waiting
@@ -67,8 +69,28 @@
     }).join("") : '<p class="empty">No products yet.</p>';
   }
 
+  var payDirty = false;
+  $("payText").addEventListener("input", function () { payDirty = true; $("payStatus").textContent = ""; });
+  $("paySave").addEventListener("click", function () {
+    var btn = this;
+    btn.disabled = true;
+    $("payStatus").textContent = "Saving...";
+    Store.setPayInfo($("payText").value).then(function (v) {
+      payDirty = false;
+      $("payText").value = v;
+      $("payStatus").textContent = v ? "Saved. Customers will see it." : "Saved (nothing will be shown).";
+      btn.disabled = false;
+    }, function (err) {
+      $("payStatus").textContent = err.message;
+      btn.disabled = false;
+    });
+  });
+
   // ----- Customer view -----
   function renderCustomer() {
+    var pay = App.payHtml();
+    $("howToPayPanel").innerHTML = pay;
+    show("howToPayPanel", !!pay);
     show("availablePanel", true);
     show("myOrdersPanel", true);
 

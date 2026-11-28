@@ -19,6 +19,8 @@ It is free to start (Supabase free plan). It takes about 10 minutes.
 2. Open `supabase/schema.sql` in this repo, copy **everything**, paste it → **Run**. You should see "Success".
    It is safe to run it again later.
 
+> **Already ran an older `schema.sql`?** Paste and run `supabase/update-2-payment-and-photos.sql` once (SQL Editor). It adds payment instructions and photo upload. A fresh setup does not need it.
+
 ## 4. Connect the website
 1. **Project Settings → API** (or **API Keys**). Copy:
    - **Project URL** (looks like `https://abcdxyz.supabase.co`)

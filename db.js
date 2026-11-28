@@ -162,6 +162,29 @@ var PZ = (function () {
     rpc: function (fn, args) {
       return track(authed("/rest/v1/rpc/" + fn, { method: "POST", body: args || {} }));
     },
+    // Manager: upload a photo to Storage; resolves to the public web address of the file.
+    upload: function (bucket, path, blob) {
+      return track(freshToken().then(function (token) {
+        return fetch(url + "/storage/v1/object/" + bucket + "/" + path, {
+          method: "POST",
+          headers: { "apikey": key, "Authorization": "Bearer " + token, "Content-Type": blob.type || "image/jpeg", "x-upsert": "false" },
+          body: blob
+        }).then(function (res) {
+          return res.text().then(function (text) {
+            var body = null;
+            try { body = text ? JSON.parse(text) : null; } catch (e) {}
+            if (!res.ok) {
+              var m = (body && (body.message || body.error)) || "Upload failed (" + res.status + ")";
+              if (/row-level security|unauthori[sz]ed|403/i.test(m + res.status)) m = "Only the Manager can upload photos.";
+              throw new Error(m);
+            }
+            return url + "/storage/v1/object/public/" + bucket + "/" + path;
+          });
+        }, function () {
+          throw new Error("Can't reach the shop database. Please check your internet connection and try again.");
+        });
+      }));
+    },
     // before login: no user token yet
     rpcPublic: function (fn, args) { return http("/rest/v1/rpc/" + fn, { method: "POST", body: args || {} }); }
   };

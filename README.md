@@ -17,6 +17,12 @@ A responsive website for SmokeZone Puffers with a dark neon theme that matches t
 
 Customers can never change products or stock. A Buy or Reserve is only a request; stock only goes down when the Manager confirms it.
 
+## Payment instructions, notifications and photos
+
+- **Payment instructions**: on the Manager's Dashboard, write how customers should pay (for example your GCash number). Customers see it after they order, on **My Orders** while an order is open, and on their Dashboard.
+- **Order notifications**: when the Manager confirms or cancels an order (or marks a reservation as paid), the customer sees a banner on any page and a number on the **My Orders** tab. It disappears once they open My Orders. (In-app only; no email or SMS is sent.)
+- **Flavour photos**: when adding or editing a product, the Manager taps **Choose photo**. The photo is resized in the browser and saved in Supabase Storage (database mode) or in the browser (demo mode). Only the Manager can upload.
+
 ## Prices
 
 - Every flavour is **₱300**.
@@ -52,7 +58,8 @@ Without those two values the site stays in demo mode.
 
 - `config.js` – database connection (`supabaseUrl`, `supabaseKey`), Manager passcode hash (demo mode) and the optional `managerChatUrl`
 - `db.js` – talks to the Supabase database
-- `supabase/schema.sql` – database tables, security rules and order functions
+- `supabase/schema.sql` – database tables, security rules and order functions (fresh setup)
+- `supabase/update-2-payment-and-photos.sql` – only for databases created before payment instructions / photo upload existed
 - `SETUP-DATABASE.md` – how to connect the database
 - `style.css` – shared theme colors and login/register styling
 - `dashboard.css` – dashboard, shop and orders styling

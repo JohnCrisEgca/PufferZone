@@ -231,6 +231,58 @@ var Store = (function () {
     return P(function () { requireManager(); return save(seed()); });
   }
 
+
+  // ---------------- Payment instructions (the Manager writes, customers read) ----------------
+  var PAY_KEY = "pz_pay_info";
+  var payCache = "";
+
+  PZ.addLoader(function () {
+    if (!PZ.remote || !PZ.session()) return Promise.resolve();
+    return PZ.api.get("shop_info", "select=value&key=eq.payment_instructions").then(function (rows) {
+      payCache = rows && rows[0] ? String(rows[0].value || "") : "";
+    });
+  });
+
+  function payInfo() {
+    if (PZ.remote) return payCache;
+    try { return localStorage.getItem(PAY_KEY) || ""; } catch (e) { return ""; }
+  }
+
+  function setPayInfo(text) {
+    var value = String(text || "").trim().slice(0, 1000);
+    if (!PZ.remote) {
+      return P(function () {
+        requireManager();
+        try { localStorage.setItem(PAY_KEY, value); } catch (e) { throw new Error("Could not save on this device."); }
+        return value;
+      });
+    }
+    return P(requireManager).then(function () {
+      return PZ.api.patch("shop_info", "key=eq.payment_instructions", { value: value, updated_at: new Date().toISOString() });
+    }).then(function (rows) {
+      if (rows && rows.length) return rows;
+      return PZ.api.insert("shop_info", { key: "payment_instructions", value: value });
+    }).then(function () { payCache = value; return value; });
+  }
+
+  // Save a (already resized) photo. Database mode: Storage, returns its web address.
+  // Demo mode: keeps the picture inside this browser (small data address).
+  function saveImage(blob) {
+    return P(requireManager).then(function () {
+      if (!blob) throw new Error("No photo chosen.");
+      if (PZ.remote) {
+        var name = "p-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
+        return PZ.api.upload("product-images", name, blob);
+      }
+      return new Promise(function (resolve, reject) {
+        var r = new FileReader();
+        r.onload = function () { resolve(String(r.result)); };
+        r.onerror = function () { reject(new Error("Could not read the photo.")); };
+        r.readAsDataURL(blob);
+      });
+    });
+  }
+
   // Used by orders-store after the database confirmed an order (stock changed there).
   function reload() {
     if (!PZ.remote) return Promise.resolve();
@@ -257,6 +309,9 @@ var Store = (function () {
     adjustStock: adjustStock,
     reset: reset,
     reload: reload,
+    payInfo: payInfo,
+    setPayInfo: setPayInfo,
+    saveImage: saveImage,
     status: status,
     money: function (n) { return money.format(n); }
   };

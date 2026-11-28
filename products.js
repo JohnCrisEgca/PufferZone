@@ -131,8 +131,73 @@
     listEl.innerHTML = items.map(isAdmin ? adminCard : shopCard).join("");
   }
 
+  // ---------- Manager: flavour photo ----------
+  var photoBlob = null;     // a new photo chosen in this dialog (already resized)
+  var photoClear = false;   // the Manager removed the current photo
+  var previewUrl = "";
+
+  function setPreview(src) {
+    var box = $("fPhotoPreview");
+    if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ""; }
+    box.innerHTML = src ? '<img src="' + App.esc(src) + '" alt="" />' : "<span>No photo</span>";
+    $("fPhotoClear").hidden = !src;
+  }
+
+  // Shrinks a phone photo (often 3-6 MB) to a small JPEG before saving it.
+  function resizeImage(file, maxSide, quality) {
+    return new Promise(function (resolve, reject) {
+      if (!/^image\//.test(file.type || "")) { reject(new Error("Please choose a photo (JPG or PNG).")); return; }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        var scale = Math.min(1, maxSide / Math.max(w, h));
+        var c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(w * scale));
+        c.height = Math.max(1, Math.round(h * scale));
+        var ctx = c.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? resolve(b) : reject(new Error("Could not process the photo.")); }, "image/jpeg", quality);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error("Could not read this photo. Please choose a JPG or PNG."));
+      };
+      img.src = url;
+    });
+  }
+
+  $("fPhotoPick").addEventListener("click", function () { $("fPhoto").click(); });
+
+  $("fPhoto").addEventListener("change", function () {
+    var file = this.files && this.files[0];
+    this.value = "";
+    if (!file) return;
+    dialogError.hidden = true;
+    resizeImage(file, App.remote ? 900 : 480, 0.85).then(function (blob) {
+      photoBlob = blob;
+      photoClear = false;
+      setPreview("");
+      previewUrl = URL.createObjectURL(blob);
+      $("fPhotoPreview").innerHTML = '<img src="' + previewUrl + '" alt="" />';
+      $("fPhotoClear").hidden = false;
+    }, function (err) { showDialogError(err.message); });
+  });
+
+  $("fPhotoClear").addEventListener("click", function () {
+    photoBlob = null;
+    photoClear = true;
+    setPreview("");
+  });
+
   // ---------- Manager actions ----------
   function openDialog(product) {
+    photoBlob = null;
+    photoClear = false;
+    setPreview(product && product.image ? product.image : "");
     editingId = product ? product.id : null;
     dialogTitle.textContent = product ? "Edit Product" : "Add Product";
     dialogError.hidden = true;
@@ -287,7 +352,7 @@
         (order.discount ? '<div class="q-row deal"><span>Pair deal</span><span>&minus;' + App.esc(Store.money(order.discount)) + "</span></div>" : "") +
         '<div class="q-total"><span>Total</span><span>' + App.esc(Store.money(order.total)) + "</span></div>" +
         '<div class="o-meta">Pending</div></div>' +
-      channel +
+      channel + App.payHtml() +
       '<p class="notice good" id="sentMsg" hidden>Order text copied. Paste it in the chat.</p>' +
       '<div class="modal-actions stack">' +
         (url ? '<button class="btn-primary" type="button" id="sendBtn">Send to manager</button>' : "") +
@@ -374,14 +439,20 @@
     };
 
     var saveBtn = form.querySelector("button[type=submit]");
-    if (saveBtn) saveBtn.disabled = true;
-    (editingId ? Store.update(editingId, data) : Store.add(data)).then(function () {
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = photoBlob ? "Uploading..." : "Saving..."; }
+    var upload = photoBlob ? Store.saveImage(photoBlob) : Promise.resolve(null);
+    upload.then(function (imageUrl) {
+      if (imageUrl) data.image = imageUrl;
+      else if (photoClear) data.image = "";
+      return editingId ? Store.update(editingId, data) : Store.add(data);
+    }).then(function () {
+      if (saveBtn) saveBtn.textContent = "Save";
       if (saveBtn) saveBtn.disabled = false;
       closeModal(dialog);
       fillCategories();
       render();
     }, function (err) {
-      if (saveBtn) saveBtn.disabled = false;
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = "Save"; }
       showDialogError(err.message);
     });
   });

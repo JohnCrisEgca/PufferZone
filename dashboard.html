@@ -73,7 +73,19 @@
       <div id="categoryBars"></div>
     </section>
 
+    <section class="panel" id="payPanel" hidden>
+      <h2>Payment instructions</h2>
+      <p class="sub-note">Customers see this after they order (for example your GCash number and name).</p>
+      <textarea id="payText" rows="4" maxlength="1000" placeholder="e.g. GCash 09XX XXX XXXX - Juan Dela Cruz. Send the screenshot of your payment on Messenger."></textarea>
+      <div class="pay-actions">
+        <button class="btn-small good" type="button" id="paySave">Save</button>
+        <span class="pay-status" id="payStatus" role="status"></span>
+      </div>
+    </section>
+
     <!-- Customer only -->
+    <section class="panel" id="howToPayPanel" hidden></section>
+
     <section class="panel" id="availablePanel" hidden>
       <div class="panel-head">
         <h2>Available now</h2>

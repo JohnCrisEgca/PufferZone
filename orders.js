@@ -42,9 +42,20 @@
   }
 
   function render() {
-    App.renderTabs(); // keeps the waiting-orders count on the Orders tab up to date
+    if (isAdmin) App.renderTabs(); // keeps the waiting-orders count on the Orders tab up to date
+    else App.markSeen();   // the customer is looking at their orders, so nothing is "new" any more
     var st = filterEl.value;
     var all = isAdmin ? Orders.everyone() : Orders.mine(user.username);
+    if (!isAdmin) {
+      var payEl = $("payNotice");
+      if (!payEl) {
+        payEl = document.createElement("div");
+        payEl.id = "payNotice";
+        $("orderNotice").insertAdjacentElement("afterend", payEl);
+      }
+      var open = all.some(function (o) { return o.status === "pending" || (o.status === "confirmed" && o.type === "reserve" && !o.paidAt); });
+      payEl.innerHTML = open ? App.payHtml() : "";
+    }
     var items = all.filter(function (o) { return !st || o.status === st; });
 
     $("count").textContent = items.length + (items.length === 1 ? " order" : " orders");

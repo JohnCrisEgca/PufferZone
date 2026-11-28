@@ -64,6 +64,15 @@
       <label>Product name
         <input type="text" id="fName" maxlength="80" autocomplete="off" required />
       </label>
+      <div class="photo-field">
+        <div class="photo-preview" id="fPhotoPreview" aria-hidden="true"></div>
+        <div class="photo-buttons">
+          <button class="btn-small photo-pick" type="button" id="fPhotoPick">Choose photo</button>
+          <input type="file" id="fPhoto" accept="image/*" style="display:none" />
+          <button class="link-btn" type="button" id="fPhotoClear" hidden>Remove photo</button>
+          <span class="photo-hint">Pick a photo from your phone. It is resized automatically.</span>
+        </div>
+      </div>
       <label>Category
         <input type="text" id="fCategory" list="categoryList" maxlength="40" autocomplete="off" placeholder="e.g. Disposables" />
         <datalist id="categoryList"></datalist>

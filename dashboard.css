@@ -411,3 +411,32 @@ a.stat:hover { border-color: var(--cyan); }
 .panel h2 .count { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin: 0; }
 .stat .value { overflow-wrap: anywhere; }
 #salesList .name, #buyerList .name { white-space: normal; }
+
+/* ---------- Payment instructions ---------- */
+.pay-box { margin: 12px 0; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(25, 211, 255, 0.45);
+  background: rgba(25, 211, 255, 0.08); font-size: 0.95rem; }
+.pay-box strong { display: block; margin-bottom: 4px; color: var(--cyan); }
+.pay-text { white-space: pre-line; overflow-wrap: anywhere; }
+#payText { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 12px; font: inherit; resize: vertical;
+  color: inherit; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.18); }
+.pay-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.pay-status { font-size: 0.9rem; color: var(--muted); }
+.sub-note { margin: 0 0 10px; color: var(--muted); font-size: 0.9rem; }
+
+/* ---------- Customer notifications ---------- */
+.notice-bar { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 0; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid rgba(46, 255, 160, 0.5); background: rgba(46, 255, 160, 0.1); }
+.notice-bar .nb-lines { flex: 1; min-width: 0; display: grid; gap: 4px; font-size: 0.95rem; font-weight: 600; }
+.notice-bar .nb-line { overflow-wrap: anywhere; }
+.notice-bar .nb-line.cancelled { color: #ff9ab8; }
+.notice-bar a { color: var(--cyan); font-weight: 700; }
+.notice-bar button { border: 0; background: none; color: inherit; font-size: 1.5rem; line-height: 1; padding: 0 4px; cursor: pointer; }
+
+/* ---------- Flavour photo (Manager dialog) ---------- */
+.photo-field { display: flex; gap: 14px; align-items: center; margin: 4px 0 12px; }
+.photo-preview { flex: 0 0 88px; height: 88px; border-radius: 16px; overflow: hidden; display: grid; place-items: center;
+  border: 1px dashed rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.05); font-size: 0.75rem; color: var(--muted); }
+.photo-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-buttons { display: grid; gap: 6px; justify-items: start; }
+.photo-pick { cursor: pointer; display: inline-block; }
+.photo-hint { font-size: 0.8rem; color: var(--muted); }

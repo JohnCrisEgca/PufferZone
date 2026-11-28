@@ -41,20 +41,86 @@ var App = (function () {
     if (!tabsEl || !user) return;
     var page = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
     var pending = isAdmin && typeof Orders !== "undefined" ? Orders.pendingCount() : 0;
+    var unseen = isAdmin ? 0 : unseenOrders().length;
     var tabs = isAdmin
       ? [["dashboard.html", "Dashboard"], ["products.html", "Products"],
          ["orders.html", "Orders" + (pending ? ' <span class="tab-count">' + pending + "</span>" : "")],
          ["sales.html", "Sales"]]
-      : [["dashboard.html", "Dashboard"], ["products.html", "Shop"], ["orders.html", "My Orders"]];
+      : [["dashboard.html", "Dashboard"], ["products.html", "Shop"],
+         ["orders.html", "My Orders" + (unseen ? ' <span class="tab-count">' + unseen + "</span>" : "")]];
 
     tabsEl.innerHTML = tabs.map(function (t) {
       return '<a href="' + t[0] + '"' + (t[0] === page ? ' class="active" aria-current="page"' : "") + ">" +
         (t[1].indexOf("<") === -1 ? esc(t[1]) : t[1].replace("&", "&amp;")) + "</a>";
     }).join("");
   }
-  renderTabs(); // right away (without the waiting-orders count) ...
-  PZ.ready(renderTabs); // ... and again once the shared data has loaded
-  PZ.onData(renderTabs);
+
+  // ----- Customer notifications: your order was confirmed / cancelled / paid -----
+  // "Seen" is remembered on this device. A phone that never saw the order before only
+  // announces changes from the last 24 hours, so old orders do not flood the screen.
+  var seenKey = user && !isAdmin ? "pz_seen_" + String(user.username).toLowerCase() : "";
+  var pageName = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
+
+  function readSeen() {
+    try { return JSON.parse(localStorage.getItem(seenKey) || "null"); } catch (e) { return null; }
+  }
+  function statusKey(o) { return o.status === "confirmed" && o.paidAt ? "paid" : o.status; }
+
+  function unseenOrders() {
+    if (!seenKey || typeof Orders === "undefined") return [];
+    var seen = readSeen();
+    var hasBaseline = !!seen;
+    seen = seen || {};
+    var cutoff = Date.now() - 86400000;
+    return Orders.mine(user.username).filter(function (o) {
+      var k = statusKey(o);
+      if (k === "pending" || seen[o.id] === k) return false;
+      if (!hasBaseline && Math.max(o.paidAt || 0, o.decidedAt || 0) < cutoff) return false;
+      return true;
+    });
+  }
+
+  function markSeen() {
+    if (!seenKey || typeof Orders === "undefined") return;
+    var map = {};
+    Orders.mine(user.username).forEach(function (o) { map[o.id] = statusKey(o); });
+    try { localStorage.setItem(seenKey, JSON.stringify(map)); } catch (e) {}
+    refreshUi();
+  }
+
+  var NOTICE_TEXT = {
+    confirmed: function (o) { return (o.type === "reserve" ? "Your reservation is confirmed: " : "Your order is confirmed: "); },
+    paid: function () { return "Payment received. Thank you! "; },
+    cancelled: function (o) { return (o.type === "reserve" ? "Your reservation was cancelled: " : "Your order was cancelled: "); }
+  };
+
+  function renderNotices() {
+    var main = document.querySelector("main");
+    if (!main || !seenKey) return;
+    var bar = document.getElementById("noticeBar");
+    var list = pageName === "orders.html" ? [] : unseenOrders();
+    if (!list.length) { if (bar) bar.parentNode.removeChild(bar); return; }
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "noticeBar";
+      bar.className = "notice-bar";
+      bar.setAttribute("role", "status");
+      bar.addEventListener("click", function (e) { if (e.target.closest("[data-dismiss]")) markSeen(); });
+      main.insertBefore(bar, main.firstChild);
+    }
+    bar.innerHTML = '<div class="nb-lines">' + list.slice(0, 3).map(function (o) {
+      var k = statusKey(o);
+      return '<div class="nb-line ' + k + '">' + esc((NOTICE_TEXT[k] || function () { return ""; })(o) + Orders.itemsText(o)) + "</div>";
+    }).join("") + (list.length > 3 ? '<div class="nb-line">+ ' + (list.length - 3) + " more</div>" : "") +
+      '<a href="orders.html">View my orders</a></div>' +
+      '<button type="button" data-dismiss aria-label="Dismiss">&times;</button>';
+  }
+
+  function refreshUi() { renderTabs(); renderNotices(); }
+
+  renderTabs(); // right away (without the counts) ...
+  PZ.ready(refreshUi); // ... and again once the shared data has loaded
+  PZ.onData(refreshUi);
 
   // Small "Manager" badge in the top bar
   var actions = document.querySelector(".top-actions");
@@ -65,10 +131,17 @@ var App = (function () {
     actions.insertBefore(badge, actions.firstChild);
   }
 
+  // "How to pay" box (text written by the Manager). Empty string when nothing is set.
+  function payHtml() {
+    var text = typeof Store !== "undefined" ? Store.payInfo() : "";
+    if (!text) return "";
+    return '<div class="pay-box"><strong>How to pay</strong><div class="pay-text">' + esc(text) + "</div></div>";
+  }
+
   // Plain-English line about where the data lives (used in notices).
   var remote = !!(typeof PZ !== "undefined" && PZ.remote);
 
-  return { esc: esc, statusText: STATUS_TEXT, user: user, isAdmin: isAdmin, remote: remote, renderTabs: renderTabs,
+  return { esc: esc, statusText: STATUS_TEXT, user: user, isAdmin: isAdmin, remote: remote, renderTabs: renderTabs, markSeen: markSeen, payHtml: payHtml,
            // run code once the shared data is loaded, and again every time it refreshes
            ready: function (fn) { PZ.ready(fn); PZ.onData(fn); } };
 })();
