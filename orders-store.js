@@ -40,6 +40,9 @@ var Orders = (function () {
       }),
       pieces: Number(r.pieces) || 0, subtotal: Number(r.subtotal) || 0, discount: Number(r.discount) || 0,
       total: Number(r.total) || 0, note: r.note || "",
+      orderNo: Number(r.order_no) || 0, fulfilment: r.fulfilment === "delivery" ? "delivery" : "pickup",
+      phone: r.phone || "", address: r.address || "", payProof: r.pay_proof || "",
+      proofAt: r.proof_at ? Date.parse(r.proof_at) : undefined,
       decidedAt: r.decided_at ? Date.parse(r.decided_at) : undefined,
       paidAt: r.paid_at ? Date.parse(r.paid_at) : undefined
     };
@@ -67,6 +70,34 @@ var Orders = (function () {
 
   function uid() {
     return "o" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  // Philippine mobile number -> 09XXXXXXXXX, or "" when it is not valid.
+  function cleanPhone(text) {
+    var p = String(text || "").replace(/[\s().-]/g, "");
+    if (/^\+?63/.test(p)) p = "0" + p.replace(/^\+?63/, "");
+    return /^09[0-9]{9}$/.test(p) ? p : "";
+  }
+
+  // "SZ-0007" (empty for very old orders that have no number)
+  function orderLabel(o) {
+    return o && o.orderNo ? "SZ-" + ("0000" + o.orderNo).slice(-Math.max(4, String(o.orderNo).length)) : "";
+  }
+
+  // details: { fulfilment: "pickup" | "delivery", phone, address } -> checked copy, or throws a friendly error
+  function checkDetails(details) {
+    details = details || {};
+    var f = details.fulfilment === "delivery" ? "delivery" : (details.fulfilment === "pickup" || !details.fulfilment ? "pickup" : "");
+    if (!f) throw new Error("Please choose pick-up or delivery.");
+    var phone = cleanPhone(details.phone);
+    if (!phone) throw new Error("Please enter a valid mobile number, for example 0917 123 4567.");
+    var address = String(details.address || "").trim().slice(0, 200);
+    if (f === "delivery") {
+      if (address.length < 10) throw new Error("Please enter your complete delivery address (house no., street, barangay, city).");
+    } else {
+      address = "";
+    }
+    return { fulfilment: f, phone: phone, address: address };
   }
 
   function pairDiscount() {
@@ -136,9 +167,10 @@ var Orders = (function () {
   }
 
   // picks: [{ product, qty }]   type: "buy" | "reserve"
-  function localPlace(user, picks, type, note) {
+  function localPlace(user, picks, type, note, details) {
     if (!user) throw new Error("Please log in first.");
     if (type !== "buy" && type !== "reserve") throw new Error("Unknown order type.");
+    var det = checkDetails(details);
 
     var items = [];
     (picks || []).forEach(function (pk) {
@@ -153,8 +185,13 @@ var Orders = (function () {
     if (!items.length) throw new Error("Please choose at least 1 flavour.");
 
     var qt = quote(items);
+    var existing = all();
     var order = {
       id: uid(),
+      orderNo: existing.reduce(function (m, x) { return Math.max(m, x.orderNo || 0); }, 0) + 1,
+      fulfilment: det.fulfilment,
+      phone: det.phone,
+      address: det.address,
       createdAt: Date.now(),
       type: type,
       status: "pending",
@@ -167,9 +204,8 @@ var Orders = (function () {
       total: qt.total,
       note: String(note || "").trim().slice(0, 200)
     };
-    var list = all();
-    list.push(order);
-    save(list);
+    existing.push(order);
+    save(existing);
     return order;
   }
 
@@ -216,11 +252,12 @@ var Orders = (function () {
 
   // ---- changes (all return a Promise) ----
 
-  function place(user, picks, type, note) {
-    if (!PZ.remote) return P(function () { return localPlace(user, picks, type, note); });
+  function place(user, picks, type, note, details) {
+    if (!PZ.remote) return P(function () { return localPlace(user, picks, type, note, details); });
     return P(function () {
       if (!user) throw new Error("Please log in first.");
       if (type !== "buy" && type !== "reserve") throw new Error("Unknown order type.");
+      var det = checkDetails(details);
       var items = [];
       (picks || []).forEach(function (pk) {
         var q = Math.floor(Number(pk.qty));
@@ -229,10 +266,16 @@ var Orders = (function () {
         items.push({ product_id: pk.product.id, qty: q });
       });
       if (!items.length) throw new Error("Please choose at least 1 flavour.");
-      return PZ.api.rpc("place_order", { p_type: type, p_items: items, p_note: String(note || "").trim().slice(0, 200) });
+      return PZ.api.rpc("place_order", {
+        p_type: type, p_items: items, p_note: String(note || "").trim().slice(0, 200),
+        p_fulfilment: det.fulfilment, p_phone: det.phone, p_address: det.address
+      });
     }).then(function (row) { return put(row); }, function (err) {
       // stock may have changed while the customer was choosing: show the latest numbers
       Store.reload().catch(function () {});
+      if (err && (err.code === "PGRST202" || /could not find the function/i.test(err.message || ""))) {
+        throw new Error("The shop is being updated. Please try again in a few minutes.");
+      }
       throw err;
     });
   }
@@ -272,6 +315,74 @@ var Orders = (function () {
     o.paidAt = Date.now();
     save(list);
     return o;
+  }
+
+  // ---- payment proof (a screenshot of the payment) ----
+
+  function readAsDataUrl(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result)); };
+      fr.onerror = function () { reject(new Error("Could not read the photo.")); };
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  // Customer: attach a screenshot (a Blob) to one of their own open orders.
+  function attachProof(id, blob) {
+    if (!PZ.remote) {
+      return readAsDataUrl(blob).then(function (data) {
+        var list = all();
+        var o = find(list, id);
+        if (!o) throw new Error("Order not found.");
+        if (o.status === "cancelled") throw new Error("This order was cancelled.");
+        if (o.paidAt) throw new Error("This order is already paid.");
+        o.payProof = data;
+        o.proofAt = Date.now();
+        save(list);
+        return o;
+      });
+    }
+    return P(function () {
+      var s = PZ.session();
+      var path = s.user.id + "/" + id + "-" + Date.now().toString(36) + ".jpg";
+      return PZ.api.upload("payment-proofs", path, blob).then(function () {
+        return PZ.api.rpc("attach_proof", { p_id: id, p_path: path });
+      });
+    }).then(function (row) { return put(row); });
+  }
+
+  // Resolves to a web address you can show in an <img> (a temporary link for private files).
+  function proofUrl(o) {
+    if (!o || !o.payProof) return Promise.reject(new Error("No payment proof yet."));
+    if (!PZ.remote) return Promise.resolve(o.payProof);
+    return PZ.api.download("payment-proofs", o.payProof).then(function (blob) { return URL.createObjectURL(blob); });
+  }
+
+  // ---- exports (Manager) ----
+
+  function csvCell(v) {
+    var t = v === undefined || v === null ? "" : String(v);
+    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;      // stops spreadsheet formulas from running
+    return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }
+
+  function stamp(ms) {
+    if (!ms) return "";
+    var d = new Date(ms), p = function (n) { return ("0" + n).slice(-2); };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+
+  // All orders as CSV text (opens in Excel / Google Sheets).
+  function toCsv(list) {
+    var head = ["Order no", "Ordered", "Customer", "Email", "Mobile", "Type", "Pick-up / Delivery", "Address", "Items", "Pieces",
+                "Subtotal", "Pair discount", "Total", "Status", "Counted as earned", "Paid / picked up", "Payment proof sent", "Note"];
+    var rows = [head].concat(list.map(function (o) {
+      return [orderLabel(o), stamp(o.createdAt), o.username, o.email, o.phone || "", TYPE_TEXT[o.type], o.fulfilment === "delivery" ? "Delivery" : "Pick-up",
+              o.address || "", itemsText(o), o.pieces, o.subtotal, o.discount, o.total, STATUS_TEXT[o.status],
+              isEarned(o) ? "Yes" : "No", stamp(o.paidAt), o.payProof ? "Yes" : "No", o.note || ""];
+    }));
+    return rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n");
   }
 
   // Money counts as earned when: a confirmed BUY order, or a confirmed RESERVE the Manager marked as bought.
@@ -347,6 +458,11 @@ var Orders = (function () {
     quote: quote,
     pairDiscount: pairDiscount,
     place: place,
+    attachProof: attachProof,
+    proofUrl: proofUrl,
+    toCsv: toCsv,
+    cleanPhone: cleanPhone,
+    orderLabel: orderLabel,
     confirm: confirm,
     cancel: cancel,
     markBought: markBought,

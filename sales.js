@@ -65,6 +65,46 @@
   $("salesMain").hidden = false;
   }
 
+  // ----- export & backup (the file is made in the browser; nothing is uploaded anywhere) -----
+  function fileDate() {
+    var d = new Date(), p = function (n) { return ("0" + n).slice(-2); };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+
+  function download(name, text, type) {
+    var blob = new Blob([text], { type: type });
+    var href = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = href;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(href); }, 1000);
+  }
+
+  $("exportCsv").addEventListener("click", function () {
+    var list = Orders.everyone().slice().reverse(); // oldest first, like a ledger
+    // the BOM makes Excel read the peso sign and Filipino names correctly
+    download("smokezone-orders-" + fileDate() + ".csv", "\ufeff" + Orders.toCsv(list), "text/csv;charset=utf-8");
+    $("exportStatus").textContent = list.length + (list.length === 1 ? " order" : " orders") + " downloaded.";
+  });
+
+  $("exportJson").addEventListener("click", function () {
+    var data = {
+      app: "SmokeZone Puffers",
+      exportedAt: new Date().toISOString(),
+      note: "Backup of shop records. Payment proof screenshots stay in the database (only their file names are listed).",
+      pairDiscount: Orders.pairDiscount(),
+      paymentInstructions: Store.payInfo(),
+      products: Store.all(),
+      orders: Orders.everyone(),
+      users: Auth.listUsers().map(function (u) { return { username: u.username, email: u.email, role: u.role, createdAt: u.createdAt }; })
+    };
+    download("smokezone-backup-" + fileDate() + ".json", JSON.stringify(data, null, 2), "application/json");
+    $("exportStatus").textContent = "Backup downloaded. Keep it somewhere safe.";
+  });
+
   // shows the shared data once it has loaded, and again every time it refreshes
   App.ready(render);
 })();

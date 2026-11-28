@@ -165,75 +165,7 @@ grant select, insert, update, delete on public.products to authenticated;
 grant update (value) on public.settings to authenticated;
 
 -- ---------- Orders: price is worked out HERE, never trusted from the browser -----
-
-create or replace function public.place_order(p_type text, p_items jsonb, p_note text default '')
-returns public.orders
-language plpgsql security definer set search_path = ''
-as $$
-declare
-  uid      uuid := auth.uid();
-  prof     public.profiles;
-  it       jsonb;
-  pid      uuid;
-  q        integer;
-  prod     public.products;
-  lines    jsonb := '[]'::jsonb;
-  seen     uuid[] := '{}';
-  pieces   integer := 0;
-  most     integer := 0;
-  subtotal numeric := 0;
-  pairs    integer;
-  d        numeric;
-  disc     numeric;
-  ord      public.orders;
-begin
-  if uid is null then raise exception 'Please log in first.'; end if;
-  select * into prof from public.profiles where id = uid;
-  if not found then raise exception 'Account not found.'; end if;
-  if p_type is null or p_type not in ('buy', 'reserve') then raise exception 'Unknown order type.'; end if;
-  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
-    raise exception 'Please choose at least 1 flavour.';
-  end if;
-  if jsonb_array_length(p_items) > 50 then raise exception 'Too many flavours in one order.'; end if;
-  if (select count(*) from public.orders where user_id = uid and status = 'pending') >= 10 then
-    raise exception 'You already have 10 pending orders. Please wait for the Manager to confirm them.';
-  end if;
-
-  for it in select value from jsonb_array_elements(p_items) loop
-    begin
-      pid := (it ->> 'product_id')::uuid;
-      q   := (it ->> 'qty')::integer;
-    exception when others then
-      raise exception 'Invalid order.';
-    end;
-    if q is null or q < 1 or q > 100 then raise exception 'Invalid quantity.'; end if;
-    if pid = any (seen) then raise exception 'Each flavour can only be listed once.'; end if;
-    seen := seen || pid;
-
-    select * into prod from public.products where id = pid;
-    if not found then raise exception 'That product no longer exists.'; end if;
-    if prod.stock <= 0 then raise exception '% is sold out.', prod.name; end if;
-    if q > prod.stock then raise exception 'Only % of % available right now.', prod.stock, prod.name; end if;
-
-    lines    := lines || jsonb_build_object('productId', prod.id, 'name', prod.name, 'image', prod.image,
-                                            'unitPrice', prod.price, 'qty', q);
-    pieces   := pieces + q;
-    subtotal := subtotal + q * prod.price;
-    most     := greatest(most, q);
-  end loop;
-
-  select value into d from public.settings where key = 'pair_discount';
-  d     := coalesce(d, 100);
-  pairs := least(pieces / 2, pieces - most);          -- pairs of two DIFFERENT flavours
-  disc  := least(pairs * d, subtotal);
-
-  insert into public.orders (user_id, username, email, type, items, pieces, subtotal, discount, total, note)
-  values (uid, prof.username, prof.email, p_type, lines, pieces, subtotal, disc, subtotal - disc,
-          left(btrim(coalesce(p_note, '')), 200))
-  returning * into ord;
-  return ord;
-end;
-$$;
+-- (place_order itself is defined further down, in the order-details section)
 
 -- Manager: confirm an order. This is the ONLY thing that takes stock out, and it is all-or-nothing.
 create or replace function public.confirm_order(p_id uuid)
@@ -319,14 +251,12 @@ $$;
 
 -- Only signed-in users may call the order functions; nobody anonymous (except the username check).
 revoke all on function public.is_admin()                           from public, anon;
-revoke all on function public.place_order(text, jsonb, text)       from public, anon;
 revoke all on function public.confirm_order(uuid)                  from public, anon;
 revoke all on function public.cancel_order(uuid)                   from public, anon;
 revoke all on function public.mark_bought(uuid)                    from public, anon;
 revoke all on function public.adjust_stock(uuid, integer)          from public, anon;
 revoke all on function public.username_available(text)             from public;
 grant execute on function public.is_admin()                        to authenticated;
-grant execute on function public.place_order(text, jsonb, text)    to authenticated;
 grant execute on function public.confirm_order(uuid)               to authenticated;
 grant execute on function public.cancel_order(uuid)                to authenticated;
 grant execute on function public.mark_bought(uuid)                to authenticated;
@@ -372,6 +302,164 @@ create policy product_images_update on storage.objects for update to authenticat
 drop policy if exists product_images_delete on storage.objects;
 create policy product_images_delete on storage.objects for delete to authenticated
   using (bucket_id = 'product-images' and public.is_admin());
+
+-- ---------- Order numbers, delivery / pick-up details, payment proof ----------
+
+alter table public.orders add column if not exists order_no   bigint generated by default as identity;
+alter table public.orders add column if not exists fulfilment text not null default 'pickup';
+alter table public.orders add column if not exists phone      text not null default '';
+alter table public.orders add column if not exists address    text not null default '';
+alter table public.orders add column if not exists pay_proof  text not null default '';   -- file path in the private payment-proofs bucket
+alter table public.orders add column if not exists proof_at   timestamptz;
+create unique index if not exists orders_order_no_key on public.orders (order_no);
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'orders_fulfilment_check') then
+    alter table public.orders add constraint orders_fulfilment_check check (fulfilment in ('pickup', 'delivery'));
+  end if;
+end $$;
+
+-- place_order now also takes pick-up/delivery, mobile number and address.
+-- (The old 3-argument version is removed so the website never calls it by mistake.)
+drop function if exists public.place_order(text, jsonb, text);
+
+create or replace function public.place_order(
+  p_type text, p_items jsonb, p_note text default '',
+  p_fulfilment text default 'pickup', p_phone text default '', p_address text default '')
+returns public.orders
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  uid      uuid := auth.uid();
+  prof     public.profiles;
+  it       jsonb;
+  pid      uuid;
+  q        integer;
+  prod     public.products;
+  lines    jsonb := '[]'::jsonb;
+  seen     uuid[] := '{}';
+  pieces   integer := 0;
+  most     integer := 0;
+  subtotal numeric := 0;
+  pairs    integer;
+  d        numeric;
+  disc     numeric;
+  ph       text;
+  addr     text;
+  ord      public.orders;
+begin
+  if uid is null then raise exception 'Please log in first.'; end if;
+  select * into prof from public.profiles where id = uid;
+  if not found then raise exception 'Account not found.'; end if;
+  if p_type is null or p_type not in ('buy', 'reserve') then raise exception 'Unknown order type.'; end if;
+  if p_fulfilment is null or p_fulfilment not in ('pickup', 'delivery') then raise exception 'Please choose pick-up or delivery.'; end if;
+
+  -- Philippine mobile number: 09171234567, +639171234567 or 639171234567 -> stored as 09171234567
+  ph := regexp_replace(coalesce(p_phone, ''), '[\s().-]', '', 'g');
+  if ph ~ '^\+?63' then ph := '0' || regexp_replace(ph, '^\+?63', ''); end if;
+  if ph !~ '^09[0-9]{9}$' then raise exception 'Please enter a valid mobile number, for example 0917 123 4567.'; end if;
+
+  addr := left(btrim(coalesce(p_address, '')), 200);
+  if p_fulfilment = 'delivery' then
+    if length(addr) < 10 then raise exception 'Please enter your complete delivery address (house no., street, barangay, city).'; end if;
+  else
+    addr := '';
+  end if;
+
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'Please choose at least 1 flavour.';
+  end if;
+  if jsonb_array_length(p_items) > 50 then raise exception 'Too many flavours in one order.'; end if;
+  if (select count(*) from public.orders where user_id = uid and status = 'pending') >= 10 then
+    raise exception 'You already have 10 pending orders. Please wait for the Manager to confirm them.';
+  end if;
+
+  for it in select value from jsonb_array_elements(p_items) loop
+    begin
+      pid := (it ->> 'product_id')::uuid;
+      q   := (it ->> 'qty')::integer;
+    exception when others then
+      raise exception 'Invalid order.';
+    end;
+    if q is null or q < 1 or q > 100 then raise exception 'Invalid quantity.'; end if;
+    if pid = any (seen) then raise exception 'Each flavour can only be listed once.'; end if;
+    seen := seen || pid;
+
+    select * into prod from public.products where id = pid;
+    if not found then raise exception 'That product no longer exists.'; end if;
+    if prod.stock <= 0 then raise exception '% is sold out.', prod.name; end if;
+    if q > prod.stock then raise exception 'Only % of % available right now.', prod.stock, prod.name; end if;
+
+    lines    := lines || jsonb_build_object('productId', prod.id, 'name', prod.name, 'image', prod.image,
+                                            'unitPrice', prod.price, 'qty', q);
+    pieces   := pieces + q;
+    subtotal := subtotal + q * prod.price;
+    most     := greatest(most, q);
+  end loop;
+
+  select value into d from public.settings where key = 'pair_discount';
+  d     := coalesce(d, 100);
+  pairs := least(pieces / 2, pieces - most);          -- pairs of two DIFFERENT flavours
+  disc  := least(pairs * d, subtotal);
+
+  insert into public.orders (user_id, username, email, type, items, pieces, subtotal, discount, total, note, fulfilment, phone, address)
+  values (uid, prof.username, prof.email, p_type, lines, pieces, subtotal, disc, subtotal - disc,
+          left(btrim(coalesce(p_note, '')), 200), p_fulfilment, ph, addr)
+  returning * into ord;
+  return ord;
+end;
+$$;
+
+-- Customer: attach a payment screenshot (already uploaded to the private bucket) to their own open order.
+create or replace function public.attach_proof(p_id uuid, p_path text)
+returns public.orders
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  uid uuid := auth.uid();
+  ord public.orders;
+begin
+  if uid is null then raise exception 'Please log in first.'; end if;
+  select * into ord from public.orders where id = p_id for update;
+  if not found or ord.user_id is distinct from uid then raise exception 'Order not found.'; end if;
+  if ord.status = 'cancelled' then raise exception 'This order was cancelled.'; end if;
+  if ord.paid_at is not null then
+    raise exception 'This order is already paid.';
+  end if;
+  if p_path is null or length(p_path) > 200 or split_part(p_path, '/', 1) <> uid::text or p_path !~ '^[0-9a-f-]{36}/[A-Za-z0-9._-]+$' then
+    raise exception 'Invalid file.';
+  end if;
+  if not exists (select 1 from storage.objects where bucket_id = 'payment-proofs' and name = p_path) then
+    raise exception 'Upload the screenshot first.';
+  end if;
+  update public.orders set pay_proof = p_path, proof_at = now() where id = p_id returning * into ord;
+  return ord;
+end;
+$$;
+
+revoke all on function public.place_order(text, jsonb, text, text, text, text) from public, anon;
+revoke all on function public.attach_proof(uuid, text)                         from public, anon;
+grant execute on function public.place_order(text, jsonb, text, text, text, text) to authenticated;
+grant execute on function public.attach_proof(uuid, text)                         to authenticated;
+
+-- ---------- Payment proof screenshots (PRIVATE bucket) ----------
+-- A customer can add files only inside their own folder (<their user id>/...) and read them back;
+-- the Manager can read every proof. Nobody else can see them, and the files are not public links.
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('payment-proofs', 'payment-proofs', false, 3145728, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+  set public = false, file_size_limit = 3145728, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
+
+drop policy if exists payment_proofs_insert on storage.objects;
+create policy payment_proofs_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'payment-proofs' and split_part(name, '/', 1) = auth.uid()::text);
+drop policy if exists payment_proofs_select on storage.objects;
+create policy payment_proofs_select on storage.objects for select to authenticated
+  using (bucket_id = 'payment-proofs' and (split_part(name, '/', 1) = auth.uid()::text or public.is_admin()));
+drop policy if exists payment_proofs_delete on storage.objects;
+create policy payment_proofs_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'payment-proofs' and public.is_admin());
 
 -- =====================================================================
 --  LAST STEP (do it ONCE, after you have registered on the website):

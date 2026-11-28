@@ -53,10 +53,18 @@
     </div>
 
     <p class="error page-error" id="pageError" role="alert" hidden></p>
+    <p class="notice good" id="pageOk" role="status" hidden></p>
+    <input type="file" id="proofFile" accept="image/*" style="display:none" />
     <p class="count" id="count"></p>
     <ul class="order-list" id="orderList"></ul>
     <p class="empty" id="empty" hidden>No orders yet.</p>
   </main>
+
+  <dialog class="modal" id="proofDialog">
+    <h2 id="proofTitle">Payment proof</h2>
+    <img class="proof-img" id="proofImg" alt="Payment proof screenshot" />
+    <div class="modal-actions"><button class="btn-small" type="button" id="proofClose">Close</button></div>
+  </dialog>
 
   <script src="store.js"></script>
   <script src="orders-store.js"></script>

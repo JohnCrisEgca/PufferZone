@@ -52,6 +52,16 @@
     </div>
     <p class="count" style="margin-top:10px">Earned = confirmed Buy orders + reservations you marked as bought (Orders page).</p>
 
+    <section class="panel" id="exportPanel">
+      <h2>Export &amp; backup</h2>
+      <p class="sub-note">Keep your own copy of the shop records. The orders file opens in Excel or Google Sheets.</p>
+      <div class="export-actions">
+        <button class="btn-small good" type="button" id="exportCsv">Download orders (Excel / CSV)</button>
+        <button class="btn-small" type="button" id="exportJson">Download full backup (JSON)</button>
+      </div>
+      <p class="sub-note" id="exportStatus" role="status"></p>
+    </section>
+
     <section class="panel">
       <h2>Who bought</h2>
       <ul class="list" id="buyerList"></ul>

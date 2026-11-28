@@ -1,0 +1,28 @@
+# Supabase free projects pause after about a week without activity.
+# This pings the database twice a week so the shop never goes to sleep.
+# It only uses the PUBLIC url + anon key that are already in config.js.
+name: Keep database awake
+
+on:
+  schedule:
+    - cron: "17 3 * * 1,4"   # Monday and Thursday, 03:17 UTC
+  workflow_dispatch: {}      # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping Supabase
+        run: |
+          URL=$(grep -o 'supabaseUrl: *"[^"]*"' config.js | sed 's/.*"\(.*\)"/\1/')
+          KEY=$(grep -o 'supabaseKey: *"[^"]*"' config.js | sed 's/.*"\(.*\)"/\1/')
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "No database configured - nothing to ping."; exit 0; fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$URL/rest/v1/rpc/username_available" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+            -d '{"p_username":"keepalive-ping"}')
+          echo "Supabase answered HTTP $code"
+          [ "$code" = "200" ]

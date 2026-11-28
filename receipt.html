@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0a14" />
+  <title>Receipt | SmokeZone Puffers</title>
+  <link rel="icon" href="assets/logo.jpg" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="dashboard.css" />
+  <link rel="stylesheet" href="receipt.css" />
+  <script src="config.js"></script>
+  <script src="db.js"></script>
+  <script src="auth.js"></script>
+  <script>Auth.requireLogin();</script>
+</head>
+<body class="app-body">
+  <header class="topbar">
+    <a class="brand" href="dashboard.html">
+      <img src="assets/logo.jpg" alt="" />
+      <span>SmokeZone Puffers</span>
+    </a>
+    <div class="top-actions">
+      <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle light / dark theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+          <g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8" /></g>
+        </svg>
+      </button>
+      <button class="icon-btn" id="logoutBtn" type="button" aria-label="Log out">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="Main"></nav>
+
+  <main class="app">
+    <p class="error page-error" id="pageError" role="alert" hidden></p>
+    <article class="receipt" id="receipt" hidden>
+      <header class="r-head">
+        <img src="assets/logo.jpg" alt="" width="56" height="56" />
+        <div>
+          <div class="r-shop">SmokeZone Puffers</div>
+          <div class="r-doc">Order receipt</div>
+        </div>
+        <div class="r-no" id="rNo"></div>
+      </header>
+
+      <div class="r-status" id="rStatus"></div>
+
+      <dl class="r-meta">
+        <div><dt>Date</dt><dd id="rDate"></dd></div>
+        <div><dt>Customer</dt><dd id="rCustomer"></dd></div>
+        <div><dt>Mobile</dt><dd id="rPhone"></dd></div>
+        <div><dt>Order type</dt><dd id="rType"></dd></div>
+        <div><dt id="rFulLabel">Pick-up</dt><dd id="rFul"></dd></div>
+      </dl>
+
+      <table class="r-items">
+        <thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Amount</th></tr></thead>
+        <tbody id="rItems"></tbody>
+        <tfoot id="rTotals"></tfoot>
+      </table>
+
+      <p class="r-note" id="rNote" hidden></p>
+      <p class="r-fine">This is an order summary for your records. It is not an official BIR receipt or invoice.</p>
+      <div id="rPay"></div>
+    </article>
+
+    <div class="r-actions" id="rActions" hidden>
+      <button class="btn-primary" type="button" id="printBtn">Print / Save as PDF</button>
+      <a class="btn-small" href="orders.html">Back to orders</a>
+    </div>
+  </main>
+
+  <script src="store.js"></script>
+  <script src="orders-store.js"></script>
+  <script src="app.js"></script>
+  <script src="receipt.js"></script>
+</body>
+</html>

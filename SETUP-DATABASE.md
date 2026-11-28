@@ -59,6 +59,14 @@ Note: Supabase's built-in email sender is limited to a few emails per hour. That
 ## 8. Legal pages
 `terms.html`, `privacy.html` and `about.html` are a **generic template** written for a small shop in the Philippines. Please read them, adjust them to how you really operate (delivery areas, return rules), and have a professional review them if you can.
 
+## 9. Updating an existing database (run these only if you set up earlier)
+Open the Supabase **SQL Editor**, paste the file's contents and press **Run**. Each file is safe to run twice.
+- `supabase/update-2-payment-and-photos.sql` - payment instructions + product photos.
+- `supabase/update-3-orders-delivery-proof.sql` - order numbers, pick-up/delivery with mobile number and address, payment proof upload (private storage). **Run this right after the website update, otherwise customers cannot place orders.**
+
+## 10. Keep the database awake (automatic)
+Free Supabase projects pause after about a week with no activity. The file `.github/workflows/keepalive.yml` pings the database twice a week from GitHub for free. You can also open the repo's **Actions** tab, choose **Keep database awake** and press **Run workflow** to test it. It uses only the public URL and anon key from `config.js`.
+
 ## Good to know
 - Customers log in with their **email** (the username is just the name shown).
 - Old demo accounts/orders saved in browsers are **not** moved to the database; customers register again.

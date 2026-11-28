@@ -144,32 +144,6 @@
   }
 
   // Shrinks a phone photo (often 3-6 MB) to a small JPEG before saving it.
-  function resizeImage(file, maxSide, quality) {
-    return new Promise(function (resolve, reject) {
-      if (!/^image\//.test(file.type || "")) { reject(new Error("Please choose a photo (JPG or PNG).")); return; }
-      var url = URL.createObjectURL(file);
-      var img = new Image();
-      img.onload = function () {
-        var w = img.naturalWidth, h = img.naturalHeight;
-        var scale = Math.min(1, maxSide / Math.max(w, h));
-        var c = document.createElement("canvas");
-        c.width = Math.max(1, Math.round(w * scale));
-        c.height = Math.max(1, Math.round(h * scale));
-        var ctx = c.getContext("2d");
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, c.width, c.height);
-        ctx.drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url);
-        c.toBlob(function (b) { b ? resolve(b) : reject(new Error("Could not process the photo.")); }, "image/jpeg", quality);
-      };
-      img.onerror = function () {
-        URL.revokeObjectURL(url);
-        reject(new Error("Could not read this photo. Please choose a JPG or PNG."));
-      };
-      img.src = url;
-    });
-  }
-
   $("fPhotoPick").addEventListener("click", function () { $("fPhoto").click(); });
 
   $("fPhoto").addEventListener("change", function () {
@@ -177,7 +151,7 @@
     this.value = "";
     if (!file) return;
     dialogError.hidden = true;
-    resizeImage(file, App.remote ? 900 : 480, 0.85).then(function (blob) {
+    Store.resizeImage(file, App.remote ? 900 : 480, 0.85).then(function (blob) {
       photoBlob = blob;
       photoClear = false;
       setPreview("");
@@ -219,7 +193,16 @@
   // ---------- Customer: Buy / Reserve dialog (one or more flavours) ----------
   var orderDlg = $("orderDialog");
   var orderBody = $("orderBody");
-  var state = null; // { type, qtys: { productId: qty }, note, done }
+  var state = null; // { type, qtys: { productId: qty }, note, fulfilment, phone, address, done }
+
+  // The phone number and address are remembered on this device so the next order is quicker.
+  var contactKey = "pz_contact_" + String(user.username).toLowerCase();
+  function savedContact() {
+    try { return JSON.parse(localStorage.getItem(contactKey) || "null") || {}; } catch (e) { return {}; }
+  }
+  function saveContact(c) {
+    try { localStorage.setItem(contactKey, JSON.stringify(c)); } catch (e) {}
+  }
 
   function chatUrl() {
     return (window.PZ_CONFIG && PZ_CONFIG.managerChatUrl) || "";
@@ -261,6 +244,19 @@
       (promo ? '<p class="promo">' + promo + "</p>" : "") +
       '<p class="notice">' + blurb + "</p>" +
       '<div class="picks">' + (rows || '<p class="empty">Everything is sold out right now.</p>') + "</div>" +
+      '<fieldset class="fulfil"><legend>How do you want to get it?</legend>' +
+        '<label class="chip"><input type="radio" name="oFul" value="pickup"' + (state.fulfilment === "pickup" ? " checked" : "") + ' /><span>Pick-up</span></label>' +
+        '<label class="chip"><input type="radio" name="oFul" value="delivery"' + (state.fulfilment === "delivery" ? " checked" : "") + ' /><span>Delivery</span></label>' +
+      "</fieldset>" +
+      '<label>Mobile number' +
+        '<input type="tel" id="oPhone" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="09XX XXX XXXX" />' +
+      "</label>" +
+      '<label id="oAddressRow"' + (state.fulfilment === "delivery" ? "" : " hidden") + ">Delivery address" +
+        '<textarea id="oAddress" rows="2" maxlength="200" autocomplete="street-address" placeholder="House no., street, barangay, city"></textarea>' +
+      "</label>" +
+      '<p class="q-hint" id="oFulHint">' + (state.fulfilment === "delivery"
+        ? "The shop will tell you the delivery fee (if any) before you pay."
+        : "The shop will tell you when and where to pick it up.") + "</p>" +
       '<label>Note for the Manager (optional)' +
         '<input type="text" id="oNote" maxlength="200" autocomplete="off" placeholder="e.g. pick-up time" />' +
       "</label>" +
@@ -272,6 +268,8 @@
       "</div>";
 
     $("oNote").value = state.note || "";
+    $("oPhone").value = state.phone || "";
+    $("oAddress").value = state.address || "";
     updateQuote();
   }
 
@@ -306,14 +304,24 @@
   function openOrder(id, type) {
     var p = Store.get(id);
     if (!p || p.stock <= 0) { render(); return; }
-    state = { type: type, qtys: {}, note: "", done: null };
+    var saved = savedContact();
+    state = { type: type, qtys: {}, note: "", fulfilment: saved.fulfilment === "delivery" ? "delivery" : "pickup",
+              phone: saved.phone || "", address: saved.address || "", done: null };
     state.qtys[id] = 1;
     renderOrderForm();
     openModal(orderDlg);
   }
 
-  function confirmOrder() {
+  function readFields() {
     state.note = $("oNote").value;
+    state.phone = $("oPhone").value;
+    state.address = $("oAddress").value;
+    var r = orderBody.querySelector('input[name="oFul"]:checked');
+    state.fulfilment = r ? r.value : "pickup";
+  }
+
+  function confirmOrder() {
+    readFields();
     var picks = [];
     availableProducts().forEach(function (p) {
       var q = state.qtys[p.id] || 0;
@@ -322,7 +330,9 @@
 
     var btn = $("oConfirm");
     if (btn) btn.disabled = true;
-    Orders.place(user, picks, state.type, state.note).then(function (order) {
+    var details = { fulfilment: state.fulfilment, phone: state.phone, address: state.address };
+    Orders.place(user, picks, state.type, state.note, details).then(function (order) {
+      saveContact({ fulfilment: details.fulfilment, phone: order.phone || details.phone, address: details.address || savedContact().address || "" });
       state.done = order;
       renderOrderDone(order);
       render();
@@ -348,15 +358,16 @@
 
     orderBody.innerHTML =
       "<h2>" + (order.type === "buy" ? "Order saved" : "Reservation saved") + "</h2>" +
+      (Orders.orderLabel(order) ? '<p class="order-no">Order no. <strong>' + App.esc(Orders.orderLabel(order)) + "</strong></p>" : "") +
       '<div class="order-total">' + lineHtml +
         (order.discount ? '<div class="q-row deal"><span>Pair deal</span><span>&minus;' + App.esc(Store.money(order.discount)) + "</span></div>" : "") +
         '<div class="q-total"><span>Total</span><span>' + App.esc(Store.money(order.total)) + "</span></div>" +
-        '<div class="o-meta">Pending</div></div>' +
+        '<div class="o-meta">Pending &middot; ' + (order.fulfilment === "delivery" ? "Delivery" : "Pick-up") + "</div></div>" +
       channel + App.payHtml() +
       '<p class="notice good" id="sentMsg" hidden>Order text copied. Paste it in the chat.</p>' +
       '<div class="modal-actions stack">' +
         (url ? '<button class="btn-primary" type="button" id="sendBtn">Send to manager</button>' : "") +
-        '<a class="btn-small" href="orders.html" style="text-align:center;line-height:46px;text-decoration:none">View my orders</a>' +
+        '<a class="btn-small" href="orders.html" style="text-align:center;line-height:46px;text-decoration:none">View my orders / send payment proof</a>' +
         (App.remote && chatUrl() ? '<a class="btn-small" id="chatLink" href="' + App.esc(chatUrl()) +
           '" target="_blank" rel="noopener" style="text-align:center;line-height:46px;text-decoration:none">Message the shop on Messenger</a>' : "") +
         '<button class="btn-small" type="button" id="doneBtn">Close</button>' +
@@ -387,6 +398,17 @@
       $("sentMsg").hidden = false;
       window.open(chatUrl(), "_blank", "noopener");
     }
+  });
+
+  orderBody.addEventListener("change", function (e) {
+    if (e.target.name !== "oFul" || !state) return;
+    var delivery = e.target.value === "delivery";
+    state.fulfilment = e.target.value;
+    $("oAddressRow").hidden = !delivery;
+    $("oFulHint").textContent = delivery
+      ? "The shop will tell you the delivery fee (if any) before you pay."
+      : "The shop will tell you when and where to pick it up.";
+    var err = $("oError"); if (err) err.hidden = true;
   });
 
   // ---------- Events ----------

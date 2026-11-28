@@ -29,6 +29,13 @@ Customers can never change products or stock. A Buy or Reserve is only a request
 - **About & FAQ, Terms, Privacy** pages (`about.html`, `terms.html`, `privacy.html`) and a friendly `404.html`. These are generic templates - review them before relying on them.
 - Installable on phones (`manifest.webmanifest`) and share previews (Open Graph tags).
 
+## Orders: delivery, receipts, payment proof, exports
+- Every order gets a number (**SZ-0001**), and customers choose **Pick-up** or **Delivery** and give a mobile number (and address for delivery). The Manager sees them on the Orders page (tap the number to call).
+- **Receipt** page for every order (`receipt.html`): print it or save it as PDF.
+- Customers can **send a payment screenshot**; only that customer and the Manager can open it (private storage).
+- **Sales** page: download all orders for Excel/Google Sheets (CSV) and a full JSON backup.
+- A GitHub Action keeps the free database from pausing (`.github/workflows/keepalive.yml`).
+
 ## Prices
 
 - Every flavour is **₱300**.

@@ -440,3 +440,26 @@ a.stat:hover { border-color: var(--cyan); }
 .photo-buttons { display: grid; gap: 6px; justify-items: start; }
 .photo-pick { cursor: pointer; display: inline-block; }
 .photo-hint { font-size: 0.8rem; color: var(--muted); }
+
+/* ---------- Delivery / pick-up, order number, payment proof ---------- */
+.fulfil { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.fulfil legend { width: 100%; margin-bottom: 6px; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.fulfil .chip { flex: 1 1 120px; margin: 0; cursor: pointer; }
+.fulfil .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.fulfil .chip span { display: block; text-align: center; padding: 12px 10px; border-radius: 14px; font-weight: 800; font-size: 0.95rem;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); }
+.fulfil .chip input:checked + span { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(25, 211, 255, 0.22); }
+.fulfil .chip input:focus-visible + span { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.modal textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 12px 14px; border-radius: 14px; font: inherit;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); outline: 0; resize: vertical; }
+.modal textarea:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(25, 211, 255, 0.22); }
+.order-no { margin: -8px 0 10px; color: var(--muted); }
+.order-no strong { color: var(--cyan); letter-spacing: 0.04em; }
+.order .o-no { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; color: var(--cyan); margin-bottom: 2px; }
+:root[data-theme="light"] .order .o-no { color: #6a2fe0; }
+.order .o-meta a { color: var(--link); font-weight: 700; }
+.order .o-bottom a.btn-small { display: inline-flex; align-items: center; text-decoration: none; }
+.proof-img { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: #fff; margin-bottom: 12px; }
+.export-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.export-actions .btn-small { flex: 1 1 200px; height: 46px; }
+.modal #oFulHint { margin: -4px 0 12px; }

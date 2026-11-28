@@ -1,0 +1,33 @@
+/* Order receipt page (on screen and when printed) */
+.receipt { max-width: 560px; margin: 16px auto 0; padding: 20px 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); }
+.r-head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px dashed var(--border); }
+.r-head img { border-radius: 14px; }
+.r-shop { font-weight: 800; font-size: 1.15rem; }
+.r-doc { color: var(--muted); font-size: 0.85rem; }
+.r-no { margin-left: auto; white-space: nowrap; font-weight: 800; letter-spacing: 0.06em; color: var(--cyan); text-align: right; }
+.r-status { display: inline-block; margin: 12px 0 4px; padding: 5px 12px; border-radius: 999px; font-weight: 800; font-size: 0.85rem; background: rgba(255, 212, 0, 0.16); color: var(--yellow); }
+.r-status.paid, .r-status.confirmed { background: rgba(53, 224, 107, 0.14); color: var(--green); }
+.r-status.cancelled { background: rgba(255, 46, 147, 0.16); color: var(--pink); }
+.r-meta { display: grid; gap: 8px; margin: 10px 0 14px; }
+.r-meta div { display: flex; justify-content: space-between; gap: 12px; }
+.r-meta dt { color: var(--muted); }
+.r-meta dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.r-items { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.r-items th, .r-items td { padding: 8px 4px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+.r-items .n { text-align: right; white-space: nowrap; }
+.r-items tfoot td { border-bottom: 0; padding-top: 6px; }
+.r-items tfoot .grand td { font-weight: 800; font-size: 1.1rem; border-top: 2px solid var(--border); padding-top: 10px; }
+.r-note { margin: 12px 0 0; color: var(--muted); font-size: 0.9rem; }
+.r-fine { margin: 14px 0 0; color: var(--muted); font-size: 0.78rem; }
+.r-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: 560px; margin: 16px auto 0; }
+.r-actions .btn-primary { flex: 1 1 200px; height: 48px; }
+.r-actions .btn-small { display: inline-flex; align-items: center; justify-content: center; height: 48px; text-decoration: none; }
+
+@media print {
+  :root, :root[data-theme="dark"], :root[data-theme="light"] { --text: #000; --muted: #444; --surface: #fff; --border: #bbb; --cyan: #000; --green: #000; --yellow: #000; --pink: #000; }
+  html, body { background: #fff !important; color: #000; }
+  .bg-shape, .topbar, .tabs, .r-actions, .notice-bar, #legalLinks, #pzBanner, .page-error { display: none !important; }
+  .app { padding: 0; }
+  .receipt { border: 1px solid #999; box-shadow: none; margin: 0 auto; background: #fff; }
+  .r-status { border: 1px solid #000; background: none !important; }
+}

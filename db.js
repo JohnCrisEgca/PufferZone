@@ -175,7 +175,9 @@ var PZ = (function () {
             try { body = text ? JSON.parse(text) : null; } catch (e) {}
             if (!res.ok) {
               var m = (body && (body.message || body.error)) || "Upload failed (" + res.status + ")";
-              if (/row-level security|unauthori[sz]ed|403/i.test(m + res.status)) m = "Only the Manager can upload photos.";
+              if (/row-level security|unauthori[sz]ed|403/i.test(m + res.status)) {
+                m = bucket === "product-images" ? "Only the Manager can upload photos." : "You are not allowed to upload this file.";
+              }
               throw new Error(m);
             }
             return url + "/storage/v1/object/public/" + bucket + "/" + path;
@@ -184,6 +186,19 @@ var PZ = (function () {
           throw new Error("Can't reach the shop database. Please check your internet connection and try again.");
         });
       }));
+    },
+    // Read a file from a PRIVATE bucket as the signed-in user (resolves to a Blob).
+    download: function (bucket, path) {
+      return freshToken().then(function (token) {
+        return fetch(url + "/storage/v1/object/authenticated/" + bucket + "/" + path, {
+          headers: { "apikey": key, "Authorization": "Bearer " + token }
+        }).then(function (res) {
+          if (!res.ok) throw new Error("Could not open the file (" + res.status + ").");
+          return res.blob();
+        }, function () {
+          throw new Error("Can't reach the shop database. Please check your internet connection and try again.");
+        });
+      });
     },
     // before login: no user token yet
     rpcPublic: function (fn, args) { return http("/rest/v1/rpc/" + fn, { method: "POST", body: args || {} }); }

@@ -302,6 +302,33 @@ var Store = (function () {
 
   var money = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
 
+  // Shrinks a chosen photo to a JPEG no bigger than maxSide pixels (resolves to a Blob).
+  function resizeImage(file, maxSide, quality) {
+    return new Promise(function (resolve, reject) {
+      if (!/^image\//.test(file.type || "")) { reject(new Error("Please choose a photo (JPG or PNG).")); return; }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        var scale = Math.min(1, maxSide / Math.max(w, h));
+        var c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(w * scale));
+        c.height = Math.max(1, Math.round(h * scale));
+        var ctx = c.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? resolve(b) : reject(new Error("Could not process the photo.")); }, "image/jpeg", quality);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error("Could not read this photo. Please choose a JPG or PNG."));
+      };
+      img.src = url;
+    });
+  }
+
   return {
     all: all,
     get: get,
@@ -314,6 +341,7 @@ var Store = (function () {
     payInfo: payInfo,
     setPayInfo: setPayInfo,
     saveImage: saveImage,
+    resizeImage: resizeImage,
     status: status,
     money: function (n) { return money.format(n); }
   };
