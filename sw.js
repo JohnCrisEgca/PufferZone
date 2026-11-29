@@ -2,7 +2,7 @@
    It does ONE thing: when a page cannot load because there is no internet, show offline.html.
    It never stores products, prices, stock, orders or any account data, so what the customer
    sees is always the live shop. */
-var CACHE = "pz-offline-v1";
+var CACHE = "pz-offline-v2";
 var FILES = ["offline.html", "assets/icons/icon-192.png"];
 
 self.addEventListener("install", function (e) {

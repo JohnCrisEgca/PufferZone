@@ -44,15 +44,15 @@
 
   function steps() {
     if (isIOS) {
-      return "<strong>Sa iPhone (gamitin ang Safari):</strong><ol>" +
-        "<li>Pindutin ang <b>Share</b> button (parisukat na may arrow paitaas).</li>" +
-        "<li>Piliin ang <b>Add to Home Screen</b>.</li>" +
-        "<li>Pindutin ang <b>Add</b>.</li></ol>";
+      return "<strong>On iPhone (use Safari):</strong><ol>" +
+        "<li>Tap the <b>Share</b> button (the square with an arrow pointing up).</li>" +
+        "<li>Tap <b>Add to Home Screen</b>.</li>" +
+        "<li>Tap <b>Add</b>.</li></ol>";
     }
-    return "<strong>Sa Android (gamitin ang Chrome):</strong><ol>" +
-      "<li>Pindutin ang <b>&#8942;</b> menu sa taas-kanan.</li>" +
-      "<li>Piliin ang <b>Install app</b> o <b>Add to Home screen</b>.</li>" +
-      "<li>Pindutin ang <b>Install</b>.</li></ol>";
+    return "<strong>On Android (use Chrome):</strong><ol>" +
+      "<li>Tap the <b>&#8942;</b> menu at the top right.</li>" +
+      "<li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>" +
+      "<li>Tap <b>Install</b>.</li></ol>";
   }
 
   function build() {
@@ -61,7 +61,7 @@
     if (!anchor) return false;
     var box = document.createElement("div");
     box.id = "pzInstall";
-    box.innerHTML = '<button type="button" class="pz-btn">📲 I-install ang app</button><div class="pz-help" hidden></div>';
+    box.innerHTML = '<button type="button" class="pz-btn">📲 Install the app</button><div class="pz-help" hidden></div>';
     anchor.parentNode.insertBefore(box, anchor);
     var btn = box.querySelector("button");
     var help = box.querySelector(".pz-help");
