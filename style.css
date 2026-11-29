@@ -314,5 +314,6 @@ h1 {
 [hidden] { display: none !important; }
 
 .owner-line { margin-top: 16px; text-align: center; font-size: 0.9rem; color: var(--muted); }
-.owner-line strong { color: var(--text); }
+.owner-line strong { color: #f5c542; font-weight: 800; }   /* gold */
+:root[data-theme="light"] .owner-line strong { color: #9a6700 !important; }  /* darker gold so it stays readable on the light theme */
 .owner-line + .legal-links { margin-top: 8px; }
