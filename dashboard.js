@@ -2,6 +2,7 @@
   var user = Auth.current();
   if (!user) return;
   var isAdmin = user.role === "admin";
+  var isDesk = isAdmin || user.role === "staff"; // staff see orders and restocking, not prices, sales or payment settings
 
   function $(id) { return document.getElementById(id); }
   function show(id, on) { $(id).hidden = !on; }
@@ -29,9 +30,9 @@
 
   // ----- Manager view -----
   function renderAdmin() {
-    ["pendingPanel", "restockPanel", "categoryPanel", "payPanel"].forEach(function (id) { show(id, true); });
+    (isAdmin ? ["pendingPanel", "restockPanel", "categoryPanel", "payPanel"] : ["pendingPanel", "restockPanel"]).forEach(function (id) { show(id, true); });
     var pt = $("payText");
-    if (!payDirty && document.activeElement !== pt) pt.value = Store.payInfo();
+    if (isAdmin && !payDirty && document.activeElement !== pt) pt.value = Store.payInfo();
     var items = Store.all();
 
     // Orders waiting
@@ -126,7 +127,7 @@
       html += '<button class="link-btn" id="managerLink" type="button">Manager? Unlock Manager access</button>';
     }
     var chat = (window.PZ_CONFIG && PZ_CONFIG.managerChatUrl) || "";
-    if (chat && !isAdmin) {
+    if (chat && !isDesk) {
       html += '<a class="link-btn" id="chatLink" href="' + App.esc(chat) + '" target="_blank" rel="noopener">Message the shop on Messenger</a><br />';
     }
     $("footerNote").innerHTML = html;
@@ -173,7 +174,7 @@
   // Manager: quick +10 restock
   $("restockList").addEventListener("click", function (e) {
     var btn = e.target.closest("[data-restock]");
-    if (!btn || !isAdmin) return;
+    if (!btn || !isDesk) return;
     btn.disabled = true;
     Store.adjustStock(btn.getAttribute("data-restock"), 10).then(renderAdmin, function (err) {
       btn.disabled = false;
@@ -183,5 +184,5 @@
 
   renderFooter();
   // shows the shared data once it has loaded, and again every time it refreshes
-  App.ready(function () { if (isAdmin) renderAdmin(); else renderCustomer(); });
+  App.ready(function () { if (isDesk) renderAdmin(); else renderCustomer(); });
 })();

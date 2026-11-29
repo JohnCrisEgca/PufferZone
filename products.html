@@ -42,6 +42,13 @@
       <select id="categoryFilter" aria-label="Filter by category">
         <option value="">All categories</option>
       </select>
+      <select id="sortBy" aria-label="Sort products">
+        <option value="">Sort: Default</option>
+        <option value="name">Name A-Z</option>
+        <option value="low">Price: low to high</option>
+        <option value="high">Price: high to low</option>
+        <option value="avail">Available first</option>
+      </select>
       <select id="statusFilter" aria-label="Filter by stock">
         <option value="">All stock</option>
         <option value="in">In stock</option>
@@ -51,9 +58,18 @@
       <button class="btn-primary" id="addBtn" type="button" hidden>+ Add Product</button>
     </div>
 
+    <div class="chips" id="catChips" role="group" aria-label="Categories" hidden></div>
+
     <p class="count" id="count"></p>
     <ul class="product-list" id="productList"></ul>
     <p class="empty" id="empty" hidden>No products match your search.</p>
+
+    <!-- Manager / staff: every stock change, newest first -->
+    <section class="panel" id="historyPanel" hidden>
+      <h2>Stock history</h2>
+      <p class="sub-note">Every time stock goes up or down it is written here automatically.</p>
+      <ul class="list" id="historyList"></ul>
+    </section>
   </main>
 
   <!-- Manager: add / edit product -->
@@ -85,6 +101,17 @@
           <input type="number" id="fStock" min="0" step="1" inputmode="numeric" required />
         </label>
       </div>
+      <div class="two">
+        <label>Puffs (optional)
+          <input type="text" id="fPuffs" maxlength="40" autocomplete="off" placeholder="e.g. 40000 puffs" />
+        </label>
+        <label>Nicotine (optional)
+          <input type="text" id="fNicotine" maxlength="20" autocomplete="off" placeholder="e.g. 5%" />
+        </label>
+      </div>
+      <label>Description (optional)
+        <textarea id="fDesc" rows="2" maxlength="300" placeholder="Short description customers will see"></textarea>
+      </label>
       <div class="two">
         <label>Reorder level
           <input type="number" id="fReorder" min="0" step="1" inputmode="numeric" placeholder="e.g. 10" />

@@ -2,6 +2,8 @@
   var user = Auth.current();
   if (!user) return;
   var isAdmin = user.role === "admin";
+  var isStaff = user.role === "staff";
+  var isDesk = isAdmin || isStaff; // Manager or staff: stock controls (only the Manager edits products)
 
   function $(id) { return document.getElementById(id); }
 
@@ -26,8 +28,8 @@
   }
 
   // ---------- Filters ----------
-  if (isAdmin) {
-    $("addBtn").hidden = false;
+  if (isAdmin) $("addBtn").hidden = false;
+  if (isDesk) {
     var params = new URLSearchParams(window.location.search);
     if (["in", "low", "out"].indexOf(params.get("status")) !== -1) statusFilter.value = params.get("status");
   } else {
@@ -38,7 +40,7 @@
 
   function showPromo() {
     var promoEl = $("promo");
-    var promo = isAdmin ? "" : Orders.promoHtml();
+    var promo = isDesk ? "" : Orders.promoHtml();
     if (promoEl && promo) { promoEl.innerHTML = promo; promoEl.hidden = false; }
   }
 
@@ -71,8 +73,39 @@
     if (cat && p.category !== cat) return false;
     if (st === "avail") { if (p.stock <= 0) return false; }
     else if (st && Store.status(p) !== st) return false;
-    if (q && (p.name + " " + p.category + " " + p.sku).toLowerCase().indexOf(q) === -1) return false;
+    if (q && (p.name + " " + p.category + " " + p.sku + " " + p.puffs + " " + p.nicotine + " " + p.description).toLowerCase().indexOf(q) === -1) return false;
     return true;
+  }
+
+  function sorted(items) {
+    var how = $("sortBy").value;
+    var list = items.slice();
+    if (how === "name") list.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    else if (how === "low") list.sort(function (a, b) { return a.price - b.price || a.name.localeCompare(b.name); });
+    else if (how === "high") list.sort(function (a, b) { return b.price - a.price || a.name.localeCompare(b.name); });
+    else if (how === "avail") list.sort(function (a, b) { return (b.stock > 0) - (a.stock > 0); });
+    return list;
+  }
+
+  // Quick category buttons (only when there is more than one category)
+  function renderChips() {
+    var box = $("catChips");
+    var counts = {};
+    Store.all().forEach(function (p) { counts[p.category] = (counts[p.category] || 0) + 1; });
+    var names = Object.keys(counts).sort();
+    if (names.length < 2) { box.hidden = true; box.innerHTML = ""; return; }
+    var cur = catFilter.value;
+    box.innerHTML = [""].concat(names).map(function (n) {
+      return '<button type="button" class="chip-btn' + (cur === n ? " on" : "") + '" data-cat="' + App.esc(n) + '"' +
+        ' aria-pressed="' + (cur === n) + '">' + App.esc(n || "All") + "</button>";
+    }).join("");
+    box.hidden = false;
+  }
+
+  function detailsHtml(p) {
+    var bits = [p.puffs, p.nicotine ? p.nicotine + " nicotine" : ""].filter(Boolean).map(App.esc);
+    return (bits.length ? '<p class="p-spec">' + bits.join(" &middot; ") + "</p>" : "") +
+           (p.description ? '<p class="p-desc">' + App.esc(p.description) + "</p>" : "");
   }
 
   function iconHtml(p) {
@@ -86,7 +119,7 @@
     var s = Store.status(p);
     return '<li class="product' + (s === "out" ? " soldout" : "") + '" data-id="' + App.esc(p.id) + '">' + iconHtml(p) +
       '<div class="p-main"><h3>' + App.esc(p.name) + "</h3>" +
-      '<p class="p-meta">' + App.esc(p.category) + " &middot; " + App.esc(p.sku) + "</p>" +
+      '<p class="p-meta">' + App.esc(p.category) + " &middot; " + App.esc(p.sku) + "</p>" + detailsHtml(p) +
       '<p class="p-price">' + App.esc(Store.money(p.price)) + "</p></div>" +
       '<div class="p-bottom">' +
         '<div class="qty">' +
@@ -95,10 +128,10 @@
           '<button type="button" data-act="inc" aria-label="Increase stock">+</button>' +
         "</div>" +
         (s === "out" ? "" : '<span class="badge ' + s + '">' + App.statusText[s] + "</span>") +
-        '<div class="p-actions">' +
+        (isAdmin ? '<div class="p-actions">' +
           '<button class="btn-small" type="button" data-act="edit">Edit</button>' +
           '<button class="btn-small danger" type="button" data-act="del">Delete</button>' +
-        "</div>" +
+        "</div>" : "") +
       "</div>" +
       (s === "out" ? '<div class="sold-banner">SOLD OUT</div>' : "") +
       "</li>";
@@ -111,7 +144,7 @@
     var availText = s === "low" ? "Only " + p.stock + " left!" : p.stock + " available";
     return '<li class="product' + (sold ? " soldout" : "") + '" data-id="' + App.esc(p.id) + '">' + iconHtml(p) +
       '<div class="p-main"><h3>' + App.esc(p.name) + "</h3>" +
-      '<p class="p-meta">' + App.esc(p.category) + "</p>" +
+      '<p class="p-meta">' + App.esc(p.category) + "</p>" + detailsHtml(p) +
       '<p class="p-price">' + App.esc(Store.money(p.price)) + "</p></div>" +
       (sold ? '<div class="sold-banner">SOLD OUT</div>' :
         '<div class="p-bottom">' +
@@ -124,12 +157,39 @@
       "</li>";
   }
 
+  var REASON = { restock: "Restock", adjust: "Adjusted", order: "Order confirmed", edit: "Edited", "new product": "New product", deleted: "Deleted" };
+
+  function renderHistory() {
+    var panel = $("historyPanel");
+    if (!isDesk || !App.remote) return;
+    var rows = Store.history();
+    panel.hidden = false;
+    $("historyList").innerHTML = rows.length ? rows.slice(0, 30).map(function (h) {
+      var when = "";
+      try { when = new Date(h.at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" }); } catch (e) {}
+      return "<li><div class=\"grow\"><div class=\"name\">" + App.esc(h.name) + "</div>" +
+        '<div class="sub">' + App.esc(REASON[h.reason] || h.reason) + (h.by ? " &middot; " + App.esc(h.by) : "") +
+        " &middot; " + App.esc(when) + " &middot; now " + h.after + "</div></div>" +
+        '<strong class="stock-delta ' + (h.change > 0 ? "up" : "down") + '">' + (h.change > 0 ? "+" : "") + h.change + "</strong></li>";
+    }).join("") : '<li class="empty" style="display:block;border:0;background:none">No stock changes recorded yet.</li>';
+  }
+
   function render() {
-    var items = Store.all().filter(matches);
+    var items = sorted(Store.all().filter(matches));
     countEl.textContent = items.length + (items.length === 1 ? " product" : " products");
     emptyEl.hidden = items.length > 0;
-    listEl.innerHTML = items.map(isAdmin ? adminCard : shopCard).join("");
+    listEl.innerHTML = items.map(isDesk ? adminCard : shopCard).join("");
+    renderChips();
+    renderHistory();
   }
+
+  $("catChips").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-cat]");
+    if (!b) return;
+    catFilter.value = b.getAttribute("data-cat");
+    render();
+  });
+  $("sortBy").addEventListener("change", render);
 
   // ---------- Manager: flavour photo ----------
   var photoBlob = null;     // a new photo chosen in this dialog (already resized)
@@ -181,6 +241,9 @@
     $("fStock").value = product ? product.stock : "";
     $("fReorder").value = product ? product.reorder : 10;
     $("fSku").value = product ? product.sku : "";
+    $("fPuffs").value = product ? product.puffs : "";
+    $("fNicotine").value = product ? product.nicotine : "";
+    $("fDesc").value = product ? product.description : "";
     openModal(dialog);
     $("fName").focus();
   }
@@ -419,12 +482,13 @@
     var id = row.getAttribute("data-id");
     var act = btn.getAttribute("data-act");
 
-    if (!isAdmin) {
+    if (!isDesk) {
       if (act === "buy" || act === "reserve") openOrder(id, act);
       return; // customers have no other controls
     }
 
     var job;
+    if (!isAdmin && act !== "inc" && act !== "dec") return; // staff can only change the stock numbers
     if (act === "inc") job = Store.adjustStock(id, 1);
     else if (act === "dec") job = Store.adjustStock(id, -1);
     else if (act === "edit") {
@@ -457,7 +521,10 @@
       price: price,
       stock: stock,
       reorder: $("fReorder").value,
-      sku: $("fSku").value
+      sku: $("fSku").value,
+      puffs: $("fPuffs").value,
+      nicotine: $("fNicotine").value,
+      description: $("fDesc").value
     };
 
     var saveBtn = form.querySelector("button[type=submit]");

@@ -1,7 +1,7 @@
 (function () {
   var user = Auth.current();
   if (!user) return;
-  var isAdmin = user.role === "admin";
+  var isAdmin = user.role === "admin" || user.role === "staff"; // "desk": Manager or staff
 
   function $(id) { return document.getElementById(id); }
   var listEl = $("orderList");

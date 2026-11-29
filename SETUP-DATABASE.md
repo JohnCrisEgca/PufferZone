@@ -63,6 +63,14 @@ Note: Supabase's built-in email sender is limited to a few emails per hour. That
 Open the Supabase **SQL Editor**, paste the file's contents and press **Run**. Each file is safe to run twice.
 - `supabase/update-2-payment-and-photos.sql` - payment instructions + product photos.
 - `supabase/update-3-orders-delivery-proof.sql` - order numbers, pick-up/delivery with mobile number and address, payment proof upload (private storage). **Run this right after the website update, otherwise customers cannot place orders.**
+- `supabase/update-4-staff-details-history.sql` - staff role, product details (puffs / nicotine / description) and the stock history. Run update 3 first. The website keeps working if you have not run it yet (the new fields and history just stay empty / hidden), but staff accounts will not work until you do.
+
+## 9b. Adding a staff member
+Staff are people who help with orders (for example a helper at the shop). They can see every order, confirm or cancel it, mark reservations as bought, open payment proofs and restock (+/-). They **cannot** see Sales or earnings, the users list, change prices or products, or edit the payment instructions.
+1. The person creates a normal account on the website (Register).
+2. In the Supabase **SQL Editor** run (use their email):
+   `update public.profiles set role = 'staff' where lower(email) = lower('their-email@example.com');`
+3. They log out and in again. To remove staff access, set the role back to `'customer'`.
 
 ## 10. Keep the database awake (automatic)
 Free Supabase projects pause after about a week with no activity. The file `.github/workflows/keepalive.yml` pings the database twice a week from GitHub for free. You can also open the repo's **Actions** tab, choose **Keep database awake** and press **Run workflow** to test it. It uses only the public URL and anon key from `config.js`.

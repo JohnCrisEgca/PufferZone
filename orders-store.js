@@ -215,7 +215,7 @@ var Orders = (function () {
 
   // Manager: confirm a pending order. This is the ONLY place an order changes stock.
   function localConfirm(id) {
-    if (typeof Auth === "undefined" || !Auth.isAdmin()) throw new Error("Only the Manager can confirm orders.");
+    if (typeof Auth === "undefined" || !Auth.isDesk()) throw new Error("Only the Manager or staff can confirm orders.");
     var list = all();
     var o = find(list, id);
     if (!o) throw new Error("Order not found.");
@@ -240,7 +240,7 @@ var Orders = (function () {
     var list = all();
     var o = find(list, id);
     if (!o) throw new Error("Order not found.");
-    var isManager = typeof Auth !== "undefined" && Auth.isAdmin();
+    var isManager = typeof Auth !== "undefined" && Auth.isDesk();
     if (!isManager && (!user || o.username !== user.username)) throw new Error("You can only cancel your own orders.");
     if (o.status !== "pending") throw new Error("This order is already " + o.status + ".");
     o.status = "cancelled";
@@ -283,7 +283,7 @@ var Orders = (function () {
   function confirm(id) {
     if (!PZ.remote) return P(function () { return localConfirm(id); });
     return P(function () {
-      if (!Auth.isAdmin()) throw new Error("Only the Manager can confirm orders.");
+      if (!Auth.isDesk()) throw new Error("Only the Manager or staff can confirm orders.");
       return PZ.api.rpc("confirm_order", { p_id: id });
     }).then(function (row) {
       var o = put(row);
@@ -299,14 +299,14 @@ var Orders = (function () {
   function markBought(id) {
     if (!PZ.remote) return P(function () { return localMarkBought(id); });
     return P(function () {
-      if (!Auth.isAdmin()) throw new Error("Only the Manager can do this.");
+      if (!Auth.isDesk()) throw new Error("Only the Manager or staff can do this.");
       return PZ.api.rpc("mark_bought", { p_id: id });
     }).then(function (row) { return put(row); });
   }
 
   // Manager: a confirmed reservation was picked up and paid. Only then does it count as earnings.
   function localMarkBought(id) {
-    if (typeof Auth === "undefined" || !Auth.isAdmin()) throw new Error("Only the Manager can do this.");
+    if (typeof Auth === "undefined" || !Auth.isDesk()) throw new Error("Only the Manager or staff can do this.");
     var list = all();
     var o = find(list, id);
     if (!o) throw new Error("Order not found.");

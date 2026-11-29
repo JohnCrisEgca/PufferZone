@@ -36,6 +36,11 @@ Customers can never change products or stock. A Buy or Reserve is only a request
 - **Sales** page: download all orders for Excel/Google Sheets (CSV) and a full JSON backup.
 - A GitHub Action keeps the free database from pausing (`.github/workflows/keepalive.yml`).
 
+## Products, search and staff
+- Products can have **puffs, nicotine and a description** that customers see; the shop page has **search, sort and category buttons**.
+- **Stock history** (Manager and staff): every restock, adjustment and confirmed order is logged automatically.
+- **Staff role**: an order-desk account that cannot see sales or change prices (see SETUP-DATABASE.md, 9b).
+
 ## Prices
 
 - Every flavour is **₱300**.

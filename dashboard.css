@@ -463,3 +463,15 @@ a.stat:hover { border-color: var(--cyan); }
 .export-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .export-actions .btn-small { flex: 1 1 200px; height: 46px; }
 .modal #oFulHint { margin: -4px 0 12px; }
+
+/* ---------- Product details, category chips, stock history ---------- */
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; -webkit-overflow-scrolling: touch; }
+.chip-btn { flex: 0 0 auto; padding: 9px 16px; border-radius: 999px; font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); }
+.chip-btn.on { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--pink), var(--violet)); }
+.p-spec { margin: 2px 0 0; font-size: 0.8rem; font-weight: 700; color: var(--cyan); }
+:root[data-theme="light"] .p-spec { color: #6a2fe0; }
+.p-desc { margin: 4px 0 0; font-size: 0.82rem; line-height: 1.4; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.stock-delta { font-size: 1.05rem; }
+.stock-delta.up { color: var(--green); }
+.stock-delta.down { color: var(--pink); }

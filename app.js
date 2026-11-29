@@ -3,6 +3,8 @@ var App = (function () {
   var root = document.documentElement;
   var user = typeof Auth !== "undefined" ? Auth.current() : null;
   var isAdmin = !!user && user.role === "admin";
+  var isStaff = !!user && user.role === "staff";
+  var isDesk = isAdmin || isStaff; // Manager or staff: they work with the shop's orders and stock
 
   try {
     var saved = localStorage.getItem("theme");
@@ -40,12 +42,13 @@ var App = (function () {
   function renderTabs() {
     if (!tabsEl || !user) return;
     var page = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
-    var pending = isAdmin && typeof Orders !== "undefined" ? Orders.pendingCount() : 0;
-    var unseen = isAdmin ? 0 : unseenOrders().length;
-    var tabs = isAdmin
-      ? [["dashboard.html", "Dashboard"], ["products.html", "Products"],
-         ["orders.html", "Orders" + (pending ? ' <span class="tab-count">' + pending + "</span>" : "")],
-         ["sales.html", "Sales"]]
+    var pending = isDesk && typeof Orders !== "undefined" ? Orders.pendingCount() : 0;
+    var unseen = isDesk ? 0 : unseenOrders().length;
+    var ordersTab = ["orders.html", "Orders" + (pending ? ' <span class="tab-count">' + pending + "</span>" : "")];
+    var tabs = isStaff
+      ? [["dashboard.html", "Dashboard"], ["products.html", "Products"], ordersTab]
+      : isAdmin
+      ? [["dashboard.html", "Dashboard"], ["products.html", "Products"], ordersTab, ["sales.html", "Sales"]]
       : [["dashboard.html", "Dashboard"], ["products.html", "Shop"],
          ["orders.html", "My Orders" + (unseen ? ' <span class="tab-count">' + unseen + "</span>" : "")]];
 
@@ -58,7 +61,7 @@ var App = (function () {
   // ----- Customer notifications: your order was confirmed / cancelled / paid -----
   // "Seen" is remembered on this device. A phone that never saw the order before only
   // announces changes from the last 24 hours, so old orders do not flood the screen.
-  var seenKey = user && !isAdmin ? "pz_seen_" + String(user.username).toLowerCase() : "";
+  var seenKey = user && !isDesk ? "pz_seen_" + String(user.username).toLowerCase() : "";
   var pageName = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
 
   function readSeen() {
@@ -124,10 +127,10 @@ var App = (function () {
 
   // Small "Manager" badge in the top bar
   var actions = document.querySelector(".top-actions");
-  if (actions && isAdmin) {
+  if (actions && isDesk) {
     var badge = document.createElement("span");
     badge.className = "role-badge";
-    badge.textContent = "Manager";
+    badge.textContent = isStaff ? "Staff" : "Manager";
     actions.insertBefore(badge, actions.firstChild);
   }
 
@@ -154,7 +157,7 @@ var App = (function () {
   // Plain-English line about where the data lives (used in notices).
   var remote = !!(typeof PZ !== "undefined" && PZ.remote);
 
-  return { esc: esc, statusText: STATUS_TEXT, user: user, isAdmin: isAdmin, remote: remote, renderTabs: renderTabs, markSeen: markSeen, payHtml: payHtml,
+  return { esc: esc, statusText: STATUS_TEXT, user: user, isAdmin: isAdmin, isStaff: isStaff, isDesk: isDesk, remote: remote, renderTabs: renderTabs, markSeen: markSeen, payHtml: payHtml,
            // run code once the shared data is loaded, and again every time it refreshes
            ready: function (fn) { PZ.ready(fn); PZ.onData(fn); } };
 })();

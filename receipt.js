@@ -21,7 +21,7 @@
   }
 
   function render() {
-    var list = Auth.isAdmin() ? Orders.everyone() : Orders.mine(user.username);
+    var list = Auth.isDesk() ? Orders.everyone() : Orders.mine(user.username);
     var o = list.filter(function (x) { return x.id === id; })[0];
     if (!o) { fail("We could not find this order. It may belong to another account."); return; }
     $("pageError").hidden = true;

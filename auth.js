@@ -125,9 +125,22 @@ var Auth = (function () {
     return {
       username: s.username,
       email: s.email,
-      role: rec && rec.role === "admin" ? "admin" : "customer",
+      role: normRole(rec && rec.role),
       at: s.at
     };
+  }
+
+  function normRole(r) { return r === "admin" || r === "staff" ? r : "customer"; }
+
+  // staff = the order desk: orders and restocking, but no prices, sales or users
+  function isStaff() {
+    var u = current();
+    return !!u && u.role === "staff";
+  }
+  // Manager or staff
+  function isDesk() {
+    var u = current();
+    return !!u && (u.role === "admin" || u.role === "staff");
   }
 
   function isAdmin() {
@@ -195,7 +208,7 @@ var Auth = (function () {
     if (!isAdmin()) throw new Error("Only the Manager can see the users list.");
     if (PZ.remote) return remoteUsers.slice();
     return users().map(function (u) {
-      return { username: u.username, email: u.email, role: u.role === "admin" ? "admin" : "customer", createdAt: u.createdAt || 0 };
+      return { username: u.username, email: u.email, role: normRole(u.role), createdAt: u.createdAt || 0 };
     }).sort(function (a, b) { return b.createdAt - a.createdAt; });
   }
 
@@ -267,7 +280,7 @@ var Auth = (function () {
     return {
       username: s.profile.username,
       email: s.profile.email || (s.user && s.user.email) || "",
-      role: s.profile.role === "admin" ? "admin" : "customer",
+      role: normRole(s.profile.role),
       at: s.expires_at
     };
   }
@@ -277,7 +290,7 @@ var Auth = (function () {
     if (!PZ.remote || !PZ.session() || !isAdmin()) { remoteUsers = []; return Promise.resolve(); }
     return PZ.api.get("profiles", "select=username,email,role,created_at&order=created_at.desc&limit=5000").then(function (rows) {
       remoteUsers = (rows || []).map(function (u) {
-        return { username: u.username, email: u.email, role: u.role === "admin" ? "admin" : "customer",
+        return { username: u.username, email: u.email, role: normRole(u.role),
                  createdAt: u.created_at ? Date.parse(u.created_at) : 0 };
       });
     });
@@ -332,6 +345,8 @@ var Auth = (function () {
     login: login,
     current: current,
     isAdmin: isAdmin,
+    isStaff: isStaff,
+    isDesk: isDesk,
     listUsers: listUsers,
     requestReset: requestReset,
     resetPassword: resetPassword,

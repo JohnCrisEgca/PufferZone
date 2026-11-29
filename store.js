@@ -41,10 +41,13 @@ var Store = (function () {
   }
 
   var cache = []; // database mode: the loaded products
+  var detailsOk = true; // false until "update 4" has been run in the database (the new product columns do not exist yet)
+  var historyCache = [];
 
   function fromRow(r) {
     return { id: r.id, sku: r.sku || "", name: r.name, category: r.category || "Other", price: Number(r.price) || 0,
-             stock: Number(r.stock) || 0, reorder: Number(r.reorder) || 0, image: r.image || "" };
+             stock: Number(r.stock) || 0, reorder: Number(r.reorder) || 0, image: r.image || "",
+             puffs: r.puffs || "", nicotine: r.nicotine || "", description: r.description || "" };
   }
 
   function put(row) {
@@ -62,9 +65,24 @@ var Store = (function () {
   PZ.addLoader(function () {
     if (!PZ.remote || !PZ.session()) return Promise.resolve();
     return PZ.api.get("products", "select=*&order=sku.asc,created_at.asc").then(function (rows) {
+      detailsOk = !rows || !rows.length || "description" in rows[0];
       cache = (rows || []).map(fromRow);
     });
   });
+
+  // Stock history (Manager and staff). Optional: the shop keeps working if "update 4" has not been run yet.
+  function loadHistory() {
+    if (!PZ.remote || !PZ.session() || typeof Auth === "undefined" || !Auth.isDesk()) { historyCache = []; return Promise.resolve(); }
+    return PZ.api.get("stock_log", "select=*&order=created_at.desc,id.desc&limit=60").then(function (rows) {
+      historyCache = (rows || []).map(function (r) {
+        return { id: r.id, productId: r.product_id, name: r.product_name, change: Number(r.change) || 0, after: Number(r.stock_after) || 0,
+                 reason: r.reason || "", orderId: r.order_id || "", by: r.by_user || "", at: Date.parse(r.created_at) || 0 };
+      });
+    }, function () { historyCache = []; });
+  }
+  PZ.addLoader(loadHistory);
+
+  function history() { return historyCache.slice(); }
 
   function uid() {
     return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -74,6 +92,13 @@ var Store = (function () {
   function requireManager() {
     if (typeof Auth === "undefined" || !Auth.isAdmin()) {
       throw new Error("Only the Manager can change products and stock.");
+    }
+  }
+
+  // Manager or staff may change stock numbers (restock); only the Manager changes products and prices.
+  function requireDesk() {
+    if (typeof Auth === "undefined" || !Auth.isDesk()) {
+      throw new Error("Only the Manager or staff can change stock.");
     }
   }
 
@@ -132,7 +157,10 @@ var Store = (function () {
       price: Math.max(0, Number(p.price) || 0),
       stock: Math.max(0, Math.floor(Number(p.stock) || 0)),
       reorder: Math.max(0, Math.floor(Number(p.reorder) || 0)),
-      image: String(p.image || "")
+      image: String(p.image || ""),
+      puffs: String(p.puffs || "").trim().slice(0, 40),
+      nicotine: String(p.nicotine || "").trim().slice(0, 20),
+      description: String(p.description || "").trim().slice(0, 300)
     };
   }
 
@@ -169,7 +197,7 @@ var Store = (function () {
   }
 
   function localAdjust(id, delta) {
-    requireManager();
+    requireDesk();
     var list = all();
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === id) {
@@ -182,8 +210,10 @@ var Store = (function () {
   }
 
   function dbRow(item) {
-    return { sku: item.sku, name: item.name, category: item.category, price: item.price, stock: item.stock,
-             reorder: item.reorder, image: item.image };
+    var row = { sku: item.sku, name: item.name, category: item.category, price: item.price, stock: item.stock,
+                reorder: item.reorder, image: item.image };
+    if (detailsOk) { row.puffs = item.puffs; row.nicotine = item.nicotine; row.description = item.description; }
+    return row;
   }
 
   // ---- changes (all return a Promise; only the Manager is allowed) ----
@@ -220,9 +250,9 @@ var Store = (function () {
 
   function adjustStock(id, delta) {
     if (!PZ.remote) return P(function () { return localAdjust(id, delta); });
-    return P(requireManager).then(function () {
+    return P(requireDesk).then(function () {
       return PZ.api.rpc("adjust_stock", { p_id: id, p_delta: Math.trunc(delta) });
-    }).then(function (row) { return put(row); });
+    }).then(function (row) { loadHistory().then(function () { PZ.notify(); }); return put(row); });
   }
 
   // Replace everything with the starting list (demo mode only).
@@ -290,7 +320,7 @@ var Store = (function () {
     if (!PZ.remote) return Promise.resolve();
     return PZ.api.get("products", "select=*&order=sku.asc,created_at.asc").then(function (rows) {
       cache = (rows || []).map(fromRow);
-    });
+    }).then(loadHistory);
   }
 
     // "out" = SOLD OUT (none left), "low" = at or below the reorder level, otherwise "in"
@@ -336,6 +366,7 @@ var Store = (function () {
     update: update,
     remove: remove,
     adjustStock: adjustStock,
+    history: history,
     reset: reset,
     reload: reload,
     payInfo: payInfo,
