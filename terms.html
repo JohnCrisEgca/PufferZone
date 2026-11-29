@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="SmokeZone" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="theme-color" content="#0b0a14" />
   <title>Terms of Use | SmokeZone Puffers</title>
   <meta name="description" content="Terms of Use for SmokeZone Puffers: adults 18+ only, how orders, payment and delivery work." />
@@ -11,7 +15,7 @@
   <meta property="og:description" content="Terms of Use for SmokeZone Puffers: adults 18+ only, how orders, payment and delivery work." />
   <meta property="og:image" content="https://johncrisegca.github.io/PufferZone/assets/logo.jpg" />
   <link rel="icon" href="assets/logo.jpg" />
-  <link rel="apple-touch-icon" href="assets/logo.jpg" />
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css?v=3" />
   <link rel="stylesheet" href="pages.css?v=3" />
@@ -103,5 +107,6 @@
       Array.prototype.forEach.call(document.querySelectorAll("[data-no-contact]"), function (el) { el.hidden = !!url; });
     })();
   </script>
+  <script src="pwa.js" defer></script>
 </body>
 </html>
