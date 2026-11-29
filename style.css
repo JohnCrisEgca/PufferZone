@@ -312,3 +312,7 @@ h1 {
 
 /* the hidden attribute must always win over component display rules */
 [hidden] { display: none !important; }
+
+.owner-line { margin-top: 16px; text-align: center; font-size: 0.9rem; color: var(--muted); }
+.owner-line strong { color: var(--text); }
+.owner-line + .legal-links { margin-top: 8px; }

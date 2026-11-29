@@ -475,3 +475,7 @@ a.stat:hover { border-color: var(--cyan); }
 .stock-delta { font-size: 1.05rem; }
 .stock-delta.up { color: var(--green); }
 .stock-delta.down { color: var(--pink); }
+
+/* Owner name under the shop name in the top bar */
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.brand .brand-text small { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; color: var(--muted); margin-top: 2px; white-space: nowrap; }
